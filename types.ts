@@ -1,5 +1,6 @@
 
 export type AspectRatio = "1:1" | "4:3" | "16:9" | "9:16" | "3:4";
+export type ReferenceType = "realistic" | "comic";
 
 export interface Character {
   id: string;
@@ -25,4 +26,6 @@ export interface ComicProject {
   characters: Character[];
   panels: Panel[];
   aspectRatio: AspectRatio;
+  referenceType: ReferenceType;
+  artStyle: string;
 }

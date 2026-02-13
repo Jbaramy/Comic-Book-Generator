@@ -1,18 +1,21 @@
 
 import React, { useState } from 'react';
 import { Panel, Character, AspectRatio } from '../types';
-import { refinePrompt, generatePanelImage, editPanelImage, getClarifyingQuestions } from '../services/geminiService';
+import { refinePrompt, generatePanelImage, editPanelImage, getClarifyingQuestions, suggestNarration } from '../services/geminiService';
 
 interface ComicPanelItemProps {
   panel: Panel;
   characters: Character[];
   aspectRatio: AspectRatio;
+  projectTitle: string;
+  artStyle: string;
   onUpdate: (panelId: string, updates: Partial<Panel>) => void;
 }
 
-const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspectRatio, onUpdate }) => {
+const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspectRatio, projectTitle, artStyle, onUpdate }) => {
   const [editPrompt, setEditPrompt] = useState('');
   const [isEditing, setIsEditing] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
   const [localAnswers, setLocalAnswers] = useState<string[]>([]);
 
   const handleInitialGenerate = async () => {
@@ -33,6 +36,18 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
     }
   };
 
+  const handleSuggest = async () => {
+    try {
+      setIsSuggesting(true);
+      const suggestion = await suggestNarration(projectTitle, panel.narration, characters);
+      onUpdate(panel.id, { narration: suggestion });
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
+
   const handleClarificationSubmit = async () => {
     await executeFinalGenerate(localAnswers);
   };
@@ -40,7 +55,7 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
   const executeFinalGenerate = async (answers: string[]) => {
     try {
       onUpdate(panel.id, { status: 'generating' });
-      const optimizedPrompt = await refinePrompt(panel.narration, characters, answers);
+      const optimizedPrompt = await refinePrompt(panel.narration, characters, answers, artStyle);
       const imageUrl = await generatePanelImage(optimizedPrompt, characters, aspectRatio);
       onUpdate(panel.id, { 
         imageUrl, 
@@ -212,9 +227,22 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
         <div className="bg-white p-4 border-2 border-black shadow-inner">
           <div className="flex items-center justify-between mb-1">
             <label className="block comic-font text-black text-lg uppercase">Scene Narration</label>
-            {panel.imageUrl && (
-              <span className="text-[10px] bg-yellow-400 text-black px-2 py-0.5 rounded font-bold uppercase tracking-tighter">Edit to Regenerate</span>
-            )}
+            <div className="flex items-center gap-2">
+               <button 
+                onClick={handleSuggest}
+                disabled={isSuggesting}
+                className="group flex items-center gap-1.5 bg-purple-100 hover:bg-purple-200 text-purple-700 px-3 py-1 rounded-full text-xs font-bold transition-all active:scale-95 disabled:opacity-50"
+                title="AI Story Assistant"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className={`h-3.5 w-3.5 ${isSuggesting ? 'animate-spin' : 'group-hover:rotate-12'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                {isSuggesting ? 'WRITING...' : 'AI SUGGEST'}
+              </button>
+              {panel.imageUrl && (
+                <span className="text-[10px] bg-yellow-400 text-black px-2 py-0.5 rounded font-bold uppercase tracking-tighter">Edit to Regenerate</span>
+              )}
+            </div>
           </div>
           <textarea
             value={panel.narration}

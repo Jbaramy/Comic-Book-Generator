@@ -12,6 +12,70 @@ export const getGeminiClient = () => {
 };
 
 /**
+ * Analyzes character reference images to detect their art style.
+ */
+export async function detectArtStyle(characters: Character[]): Promise<string> {
+  const ai = getGeminiClient();
+  const parts: any[] = [];
+  
+  // Use up to 3 characters for analysis to get a representative style
+  characters.slice(0, 3).forEach(c => {
+    parts.push({
+      inlineData: {
+        mimeType: "image/png",
+        data: c.imageUrl.split(',')[1]
+      }
+    });
+  });
+
+  parts.push({ 
+    text: "Analyze the art style of these character images. Describe the art style (medium, line work, shading, color palette, artistic influence) in a single concise sentence (under 20 words) to be used as a style instruction for an AI image generator. Return ONLY the style description." 
+  });
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-3-flash-preview',
+    contents: { parts }
+  });
+
+  return response.text?.trim() || "High-quality comic book art";
+}
+
+/**
+ * Suggests a descriptive comic narration based on project context.
+ */
+export async function suggestNarration(
+  projectTitle: string,
+  currentNarration: string,
+  characters: Character[]
+): Promise<string> {
+  const ai = getGeminiClient();
+  const characterContext = characters
+    .map(c => `- ${c.name}: ${c.description}`)
+    .join("\n");
+
+  const prompt = `
+    You are a professional comic book writer. 
+    The series title is: "${projectTitle}"
+    Available Characters:
+    ${characterContext}
+
+    Current scene context/draft: "${currentNarration || 'Starting a new scene'}"
+
+    Improve or generate a descriptive narration for a single comic panel. 
+    It should be vivid, atmospheric, and punchy. Focus on action, emotion, and environment.
+    Keep it under 50 words. 
+    Return ONLY the narration text.
+  `;
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-3-flash-preview',
+    contents: prompt,
+  });
+
+  return response.text?.trim() || currentNarration;
+}
+
+/**
  * Checks the narration and character context to see if more details are needed.
  * Returns a list of 0-2 clarifying questions.
  */
