@@ -1,0 +1,7 @@
+{
+  "name": "Comic AI Forge",
+  "description": "A professional-grade AI comic generator allowing character consistency through image-to-image prompting and interactive scene narration.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
