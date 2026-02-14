@@ -14,6 +14,25 @@ export const getGeminiClient = () => {
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
+ * Usage Tracking Helpers
+ */
+export const getUsageStats = () => {
+  const date = new Date().toISOString().split('T')[0];
+  const key = `comic_ai_usage_${date}`;
+  const saved = localStorage.getItem(key);
+  return saved ? parseInt(saved, 10) : 0;
+};
+
+const trackImageGeneration = () => {
+  const date = new Date().toISOString().split('T')[0];
+  const key = `comic_ai_usage_${date}`;
+  const current = getUsageStats();
+  localStorage.setItem(key, (current + 1).toString());
+  // Dispatch event for UI updates
+  window.dispatchEvent(new Event('usage_updated'));
+};
+
+/**
  * Helper to retry generation on 429/Quota errors.
  */
 async function generateWithRetry(
@@ -164,6 +183,8 @@ export async function generateCharacterVariant(
       }
     }
   );
+
+  trackImageGeneration(); // Track usage
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
@@ -395,6 +416,8 @@ export async function generateCharacterPortrait(
     }
   );
 
+  trackImageGeneration(); // Track usage
+
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
       const mime = part.inlineData.mimeType || 'image/png';
@@ -438,6 +461,8 @@ export async function generatePanelImage(
       }
     }
   );
+
+  trackImageGeneration(); // Track usage
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
@@ -483,6 +508,8 @@ export async function editPanelImage(
       }
     }
   );
+
+  trackImageGeneration(); // Track usage
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {

@@ -1,11 +1,11 @@
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Character, Panel, ComicProject, AspectRatio, ReferenceType, Story } from './types';
 import CharacterCard from './components/CharacterCard';
 import ComicPanelItem from './components/ComicPanelItem';
 import AddCharacterWizard from './components/AddCharacterWizard';
 import CastManagerModal from './components/CastManagerModal';
-import { detectArtStyle } from './services/geminiService';
+import { detectArtStyle, getUsageStats } from './services/geminiService';
 
 const ART_STYLE_PRESETS = [
   "American Comic Book (Modern)",
@@ -53,8 +53,22 @@ const App: React.FC = () => {
   const [isCastManagerOpen, setIsCastManagerOpen] = useState(false);
   const [isDetectingStyle, setIsDetectingStyle] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [dailyUsage, setDailyUsage] = useState(0);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Initial fetch
+    setDailyUsage(getUsageStats());
+
+    // Listen for updates from service
+    const handleUsageUpdate = () => {
+      setDailyUsage(getUsageStats());
+    };
+
+    window.addEventListener('usage_updated', handleUsageUpdate);
+    return () => window.removeEventListener('usage_updated', handleUsageUpdate);
+  }, []);
 
   // --- Project Management ---
 
@@ -324,6 +338,21 @@ const App: React.FC = () => {
                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                </button>
              </div>
+          </div>
+          
+          {/* Usage Tracker */}
+          <div className="bg-slate-800/50 rounded-lg p-3 border border-white/5 space-y-2">
+            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+               <span>Generations Today</span>
+               <span className="text-white">{dailyUsage}</span>
+            </div>
+            <div className="h-1.5 w-full bg-slate-700 rounded-full overflow-hidden">
+               <div 
+                 className={`h-full rounded-full transition-all duration-500 ${dailyUsage > 50 ? 'bg-red-500' : 'bg-green-500'}`}
+                 style={{ width: `${Math.min((dailyUsage / 100) * 100, 100)}%` }}
+               ></div>
+            </div>
+            <p className="text-[9px] text-slate-500">Free tier soft limit indicator (100)</p>
           </div>
           
           {/* Story Select */}
