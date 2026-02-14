@@ -18,13 +18,25 @@ export interface Panel {
   status: 'idle' | 'analyzing' | 'clarifying' | 'generating' | 'completed' | 'error';
   clarifyingQuestions?: string[];
   answers?: string[];
+  
+  // New fields for per-panel character management
+  characterIds: string[]; // IDs of characters present in this specific panel
+  characterOverrides: { [characterId: string]: string }; // Map ID -> Custom Description/Costume for this panel
+}
+
+export interface Story {
+  id: string;
+  title: string;
+  panels: Panel[];
+  activeCharacterIds: string[]; // IDs of characters selected for this specific issue/story
 }
 
 export interface ComicProject {
   id: string;
   title: string;
   characters: Character[];
-  panels: Panel[];
+  stories: Story[];
+  activeStoryId: string;
   aspectRatio: AspectRatio;
   referenceType: ReferenceType;
   artStyle: string;
