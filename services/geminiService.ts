@@ -11,24 +11,55 @@ export const getGeminiClient = () => {
   return new GoogleGenAI({ apiKey: API_KEY });
 };
 
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 /**
- * Analyzes a user-uploaded photo and suggests 4 distinct comic book styles/archetypes
- * that would fit the person's look.
- * 
- * If existingCharacters are provided, suggestions will align with their theme.
+ * Helper to retry generation on 429/Quota errors.
+ */
+async function generateWithRetry(
+  model: string, 
+  params: any, 
+  retries = 5
+): Promise<GenerateContentResponse> {
+  const ai = getGeminiClient();
+  let lastError;
+
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await ai.models.generateContent({ model, ...params });
+    } catch (e: any) {
+      lastError = e;
+      const isQuotaError = 
+        e.status === 429 || 
+        e.code === 429 || 
+        e.message?.includes('429') || 
+        e.message?.includes('quota') || 
+        e.message?.includes('RESOURCE_EXHAUSTED');
+
+      if (isQuotaError && i < retries - 1) {
+        const waitTime = (i + 1) * 10000; 
+        console.warn(`Quota hit for ${model}. Retrying in ${waitTime}ms...`);
+        await delay(waitTime);
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastError;
+}
+
+/**
+ * Analyzes a user-uploaded photo and suggests 4 distinct comic book styles/archetypes.
  */
 export async function suggestComicStyles(imageBase64: string, existingCharacters: Character[] = []): Promise<string[]> {
-  const ai = getGeminiClient();
   const parts: any[] = [];
   
-  // 1. Add the user's uploaded photo (The subject)
   const match = imageBase64.match(/^data:(.+);base64,(.+)$/);
   const mimeType = match ? match[1] : "image/png";
   const data = match ? match[2] : imageBase64;
 
   parts.push({ inlineData: { mimeType, data } });
 
-  // 2. Add up to 3 existing characters for context
   existingCharacters.slice(0, 3).forEach(c => {
     const cMatch = c.imageUrl.match(/^data:(.+);base64,(.+)$/);
     if (cMatch) {
@@ -50,12 +81,10 @@ export async function suggestComicStyles(imageBase64: string, existingCharacters
     The subsequent images are EXISTING characters in the comic cast.
     
     Task: Suggest 4 creative comic book character archetypes for the NEW person (Image 1) that fit visually and thematically with the EXISTING characters.
-    For example, if the existing characters are "Cyberpunk", suggest "Cyberpunk Hacker", "Street Samurai", etc. 
-    If they are "High Fantasy", suggest "Elven Ranger", "Mage", etc.
     `;
   } else {
     prompt += `
-    Task: Suggest 4 distinct, creative comic book character archetypes or visual styles that this person could be transformed into (e.g., 'Gritty Noir Detective', 'Cyberpunk Rebel', 'Silver Age Superhero', 'Fantasy Warlock').
+    Task: Suggest 4 distinct, creative comic book character archetypes or visual styles that this person could be transformed into.
     `;
   }
 
@@ -64,22 +93,24 @@ export async function suggestComicStyles(imageBase64: string, existingCharacters
   `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: {
-        parts: [
-          ...parts,
-          { text: prompt }
-        ]
-      },
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING }
+    const response = await generateWithRetry(
+      'gemini-3-flash-preview',
+      {
+        contents: {
+          parts: [
+            ...parts,
+            { text: prompt }
+          ]
+        },
+        config: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING }
+          }
         }
       }
-    });
+    );
 
     const text = response.text?.trim() || "[]";
     const styles = JSON.parse(text);
@@ -89,20 +120,18 @@ export async function suggestComicStyles(imageBase64: string, existingCharacters
     throw new Error("Invalid JSON response");
   } catch (error) {
     console.error("Error suggesting styles:", error);
-    // Fallback styles
     return ["Classic Superhero", "Noir Detective", "Sci-Fi Rebel", "Modern Action Hero"];
   }
 }
 
 /**
- * Generates a specific character variant based on an uploaded photo and a selected style.
+ * Generates a specific character variant.
  */
 export async function generateCharacterVariant(
   imageBase64: string,
   styleDescription: string,
   projectArtStyle: string
 ): Promise<string> {
-  const ai = getGeminiClient();
   const match = imageBase64.match(/^data:(.+);base64,(.+)$/);
   const mimeType = match ? match[1] : "image/png";
   const data = match ? match[2] : imageBase64;
@@ -115,28 +144,31 @@ export async function generateCharacterVariant(
     
     Instructions:
     1. FRAMING: Generate a CLOSE-UP FACE PORTRAIT (Head and Shoulders ONLY).
-    2. IDENTITY: Keep the person's key facial features identifiable (hair color, face shape, beard/glasses if any).
+    2. IDENTITY: Keep the person's key facial features identifiable.
     3. COSTUME: Change their clothing/costume to match the "${styleDescription}".
     4. STYLE: Render strictly in the requested comic art style.
     5. BACKGROUND: Simple solid color or abstract background.
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash-image',
-    contents: {
-      parts: [
-        { inlineData: { mimeType, data } },
-        { text: prompt }
-      ]
-    },
-    config: {
-      imageConfig: { aspectRatio: "1:1" }
+  const response = await generateWithRetry(
+    'gemini-2.5-flash-image',
+    {
+      contents: {
+        parts: [
+          { inlineData: { mimeType, data } },
+          { text: prompt }
+        ]
+      },
+      config: {
+        imageConfig: { aspectRatio: "1:1" }
+      }
     }
-  });
+  );
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
-      return `data:image/png;base64,${part.inlineData.data}`;
+      const mime = part.inlineData.mimeType || 'image/png';
+      return `data:${mime};base64,${part.inlineData.data}`;
     }
   }
   throw new Error("Failed to generate variant");
@@ -146,10 +178,8 @@ export async function generateCharacterVariant(
  * Analyzes character reference images to detect their art style.
  */
 export async function detectArtStyle(characters: Character[]): Promise<string> {
-  const ai = getGeminiClient();
   const parts: any[] = [];
   
-  // Use up to 3 characters for analysis to get a representative style
   characters.slice(0, 3).forEach(c => {
     parts.push({
       inlineData: {
@@ -163,8 +193,7 @@ export async function detectArtStyle(characters: Character[]): Promise<string> {
     text: "Analyze the art style of these character images. Describe the art style (medium, line work, shading, color palette, artistic influence) in a single concise sentence (under 20 words) to be used as a style instruction for an AI image generator. Return ONLY the style description." 
   });
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
+  const response = await generateWithRetry('gemini-3-flash-preview', {
     contents: { parts }
   });
 
@@ -179,7 +208,6 @@ export async function suggestNarration(
   currentNarration: string,
   characters: Character[]
 ): Promise<string> {
-  const ai = getGeminiClient();
   const characterContext = characters
     .map(c => `- ${c.name}: ${c.description}`)
     .join("\n");
@@ -198,8 +226,7 @@ export async function suggestNarration(
     Return ONLY the narration text.
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
+  const response = await generateWithRetry('gemini-3-flash-preview', {
     contents: prompt,
   });
 
@@ -208,13 +235,11 @@ export async function suggestNarration(
 
 /**
  * Checks the narration and character context to see if more details are needed.
- * Returns a list of 0-2 clarifying questions.
  */
 export async function getClarifyingQuestions(
   narration: string,
   characters: Character[]
 ): Promise<string[]> {
-  const ai = getGeminiClient();
   const characterContext = characters
     .map(c => `Character "${c.name}": ${c.description}`)
     .join("\n");
@@ -226,14 +251,13 @@ export async function getClarifyingQuestions(
     Character references:
     ${characterContext}
 
-    If the narration is vague about background, lighting, or specific character expressions/poses, provide 1 or 2 SHORT, direct questions to the user to get more detail (e.g., "What is the lighting like?", "What is [Character] doing with their hands?").
+    If the narration is vague about background, lighting, or specific character expressions/poses, provide 1 or 2 SHORT, direct questions to the user to get more detail.
     If the narration is detailed enough, return "NONE".
     
     Response format: Just the questions separated by new lines, or "NONE".
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
+  const response = await generateWithRetry('gemini-3-flash-preview', {
     contents: prompt,
   });
 
@@ -244,7 +268,6 @@ export async function getClarifyingQuestions(
 
 /**
  * Generates an optimized prompt for image generation based on scene narration and character descriptions.
- * The characters array passed here should already contain the overridden descriptions for this panel.
  */
 export async function refinePrompt(
   narration: string,
@@ -252,7 +275,6 @@ export async function refinePrompt(
   answers: string[] = [],
   overallStyle: string = "High-quality comic book art, detailed ink, vibrant colors, cinematic lighting, sharp focus, professional comic illustration"
 ): Promise<string> {
-  const ai = getGeminiClient();
   const characterContext = charactersInScene
     .map(c => `Character "${c.name}" Look: ${c.description}`)
     .join("\n");
@@ -273,8 +295,7 @@ export async function refinePrompt(
     Return ONLY the optimized visual prompt string.
   `;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
+  const response = await generateWithRetry('gemini-3-flash-preview', {
     contents: prompt,
   });
 
@@ -285,10 +306,8 @@ export async function refinePrompt(
  * Generates a character description based on name.
  */
 export async function generateCharacterDescription(name: string): Promise<string> {
-  const ai = getGeminiClient();
   const prompt = `Create a brief, visual character description (costume, physical traits) for a comic book character named "${name}". Keep it under 30 words.`;
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
+  const response = await generateWithRetry('gemini-3-flash-preview', {
     contents: prompt
   });
   return response.text?.trim() || "A mysterious character.";
@@ -298,17 +317,13 @@ export async function generateCharacterDescription(name: string): Promise<string
  * Generates a character description based on an uploaded image.
  */
 export async function describeCharacterFromImage(imageBase64: string): Promise<string> {
-  const ai = getGeminiClient();
-  
-  // Extract mime type and data
   const match = imageBase64.match(/^data:(.+);base64,(.+)$/);
   const mimeType = match ? match[1] : "image/png";
   const data = match ? match[2] : imageBase64;
 
   const prompt = "Analyze this character image. Provide a concise visual description of their costume, clothing style, key physical traits, and colors. Keep it under 40 words, suitable for character consistency in comic generation.";
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-3-flash-preview',
+  const response = await generateWithRetry('gemini-3-flash-preview', {
     contents: {
       parts: [
         {
@@ -327,14 +342,12 @@ export async function describeCharacterFromImage(imageBase64: string): Promise<s
 
 /**
  * Generates a character portrait based on description.
- * Now supports optional reference image for consistency/stylization.
  */
 export async function generateCharacterPortrait(
   description: string,
   artStyle: string,
   referenceImageBase64?: string
 ): Promise<string> {
-  const ai = getGeminiClient();
   const parts: any[] = [];
 
   if (referenceImageBase64) {
@@ -350,44 +363,42 @@ export async function generateCharacterPortrait(
     });
 
     parts.push({ 
-      text: `Generate a character portrait for a comic book based on this reference image.
-      
+      text: `Generate a character portrait based on this reference image.
       Character Description: ${description}
       Art Style: ${artStyle}
-      
       Instructions:
-      1. FRAMING: Generate a CLOSE-UP FACE PORTRAIT (Head and Shoulders ONLY).
-      2. If the reference is a real photo, HEAVILY STYLIZE it to match the "${artStyle}" while preserving the person's identity (facial features, hair) and costume. 
-      3. Do NOT just copy the photo; make it look like a drawing/illustration in the requested style.
-      4. Background: Simple, solid color or abstract.`
+      1. CLOSE-UP FACE PORTRAIT.
+      2. STYLIZE to match "${artStyle}".
+      3. Background: Simple solid color.`
     });
   } else {
     parts.push({ 
       text: `Generate a character portrait for a comic book.
-      
       Character Description: ${description}
       Art Style: ${artStyle}
-      
       Instructions:
-      1. FRAMING: Generate a CLOSE-UP FACE PORTRAIT (Head and Shoulders ONLY).
-      2. Ensure high quality and clear facial details matching the description.
-      3. Background: Neutral or simple, solid color.`
+      1. CLOSE-UP FACE PORTRAIT.
+      2. High quality, clear facial details.
+      3. Background: Neutral solid color.`
     });
   }
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash-image',
-    contents: { parts },
-    config: {
-      imageConfig: {
-        aspectRatio: "1:1"
+  const response = await generateWithRetry(
+    'gemini-2.5-flash-image',
+    {
+      contents: { parts },
+      config: {
+        imageConfig: {
+          aspectRatio: "1:1"
+        }
       }
     }
-  });
+  );
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
-      return `data:image/png;base64,${part.inlineData.data}`;
+      const mime = part.inlineData.mimeType || 'image/png';
+      return `data:${mime};base64,${part.inlineData.data}`;
     }
   }
 
@@ -402,31 +413,36 @@ export async function generatePanelImage(
   characters: Character[],
   aspectRatio: AspectRatio = "16:9"
 ): Promise<string> {
-  const ai = getGeminiClient();
   
   // Use character images as reference for consistency
-  const parts: any[] = characters.map(char => ({
-    inlineData: {
-      mimeType: "image/png",
-      data: char.imageUrl.split(',')[1]
-    }
-  }));
+  const parts: any[] = characters.map(char => {
+    const match = char.imageUrl.match(/^data:(.+);base64,(.+)$/);
+    return {
+      inlineData: {
+        mimeType: match ? match[1] : "image/png",
+        data: match ? match[2] : char.imageUrl.split(',')[1] // fallback
+      }
+    };
+  });
 
-  parts.push({ text: `Generate a single comic panel based on this description. Ensure characters look exactly like the provided reference images. Visual Prompt: ${promptText}` });
+  parts.push({ text: `Generate a single comic panel. Visual Prompt: ${promptText}. Ensure characters match the provided references.` });
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash-image',
-    contents: { parts },
-    config: {
-      imageConfig: {
-        aspectRatio: aspectRatio
+  const response = await generateWithRetry(
+    'gemini-2.5-flash-image',
+    {
+      contents: { parts },
+      config: {
+        imageConfig: {
+          aspectRatio: aspectRatio
+        }
       }
     }
-  });
+  );
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
-      return `data:image/png;base64,${part.inlineData.data}`;
+      const mime = part.inlineData.mimeType || 'image/png';
+      return `data:${mime};base64,${part.inlineData.data}`;
     }
   }
 
@@ -441,31 +457,37 @@ export async function editPanelImage(
   instruction: string,
   aspectRatio: AspectRatio = "16:9"
 ): Promise<string> {
-  const ai = getGeminiClient();
   
-  const response = await ai.models.generateContent({
-    model: 'gemini-2.5-flash-image',
-    contents: {
-      parts: [
-        {
-          inlineData: {
-            mimeType: "image/png",
-            data: currentImageBase64.split(',')[1]
-          }
-        },
-        { text: instruction }
-      ]
-    },
-    config: {
-      imageConfig: {
-        aspectRatio: aspectRatio
+  const match = currentImageBase64.match(/^data:(.+);base64,(.+)$/);
+  const mimeType = match ? match[1] : "image/png";
+  const data = match ? match[2] : currentImageBase64;
+
+  const response = await generateWithRetry(
+    'gemini-2.5-flash-image',
+    {
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: mimeType,
+              data: data
+            }
+          },
+          { text: instruction }
+        ]
+      },
+      config: {
+        imageConfig: {
+          aspectRatio: aspectRatio
+        }
       }
     }
-  });
+  );
 
   for (const part of response.candidates?.[0]?.content?.parts || []) {
     if (part.inlineData) {
-      return `data:image/png;base64,${part.inlineData.data}`;
+      const mime = part.inlineData.mimeType || 'image/png';
+      return `data:${mime};base64,${part.inlineData.data}`;
     }
   }
 
