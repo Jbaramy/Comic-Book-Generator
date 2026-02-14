@@ -228,32 +228,36 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
   };
 
   return (
-    <div className="group/panel bg-slate-900/40 backdrop-blur-md border border-white/10 flex flex-col lg:flex-row overflow-hidden rounded-3xl shadow-2xl transition-all hover:border-white/20">
+    <div className="group/panel bg-slate-900/40 backdrop-blur-md border border-white/10 flex flex-col lg:flex-row overflow-hidden rounded-3xl shadow-2xl transition-all hover:border-white/20 relative">
       
       {/* Left Column: Image Stage */}
       <div className="flex-1 relative bg-black/50 p-2 lg:p-4 flex items-center justify-center min-h-[400px]">
          
          {/* Panel Header */}
-         <div className="absolute top-6 left-6 z-10 flex items-center gap-3">
+         <div className="absolute top-6 left-6 z-10 flex items-center gap-3 pointer-events-none">
             <div className="bg-slate-900/80 backdrop-blur border border-white/10 text-white font-black px-4 py-1.5 rounded-full text-xs tracking-widest uppercase shadow-lg">
               Panel {panel.pageNumber}
             </div>
          </div>
          
-         {/* Delete Action */}
-         <div className="absolute top-6 right-6 z-10 opacity-0 group-hover/panel:opacity-100 transition-opacity">
+         {/* Delete Action - Enhanced Visibility and Clickability */}
+         <div className="absolute top-6 right-6 z-40">
             <button 
-              onClick={() => {
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
                 if(window.confirm("Are you sure you want to delete this panel?")) {
                   onDelete(panel.id);
                 }
               }}
-              className="bg-red-500/20 hover:bg-red-500 text-red-200 hover:text-white p-2.5 rounded-full backdrop-blur border border-red-500/30 transition-all"
+              className="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white p-2.5 rounded-full backdrop-blur border border-red-500/20 hover:border-red-500 shadow-lg transition-all transform hover:scale-110 cursor-pointer pointer-events-auto flex items-center justify-center group/del"
               title="Delete Panel"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
               </svg>
+              <span className="hidden group-hover/del:inline-block ml-2 text-xs font-bold pr-1">DELETE</span>
             </button>
          </div>
 

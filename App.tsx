@@ -224,7 +224,9 @@ const App: React.FC = () => {
   const removePanel = (panelId: string) => {
     setProject(prev => {
       const newStories = prev.stories.map(story => {
-        if (story.id === prev.activeStoryId) {
+        // Find if this story contains the panel to be deleted
+        const hasPanel = story.panels.some(p => p.id === panelId);
+        if (hasPanel) {
           return {
             ...story,
             panels: story.panels.filter(p => p.id !== panelId)
