@@ -113,10 +113,11 @@ export async function generateCharacterVariant(imageBase64: string, styleDescrip
 }
 
 export async function detectArtStyle(characters: Character[]): Promise<string> {
+  if (characters.length === 0) return "Modern comic book art style";
   const parts = characters.slice(0, 3).map(c => ({ inlineData: { mimeType: "image/png", data: c.imageUrl.split(',')[1] } }));
-  parts.push({ text: "Describe this art style in one short sentence for an AI prompt." } as any);
+  parts.push({ text: "Describe this art style's specific visual characteristics (line weight, coloring style, level of detail) in one short sentence for an AI image generation prompt." } as any);
   const response = await generateWithRetry('gemini-3-flash-preview', { contents: { parts } });
-  return response.text?.trim() || "Classic comic style";
+  return response.text?.trim() || "Modern comic book art style";
 }
 
 export async function suggestNarration(projectTitle: string, currentNarration: string, characters: Character[]): Promise<string> {
@@ -173,6 +174,7 @@ export async function generateCharacterPortrait(
   // Person/Identity Reference (if provided)
   if (referenceImageBase64) {
     const match = referenceImageBase64.match(/^data:(.+);base64,(.+)$/);
+    parts.push({ text: "IDENTITY REFERENCE: Use the facial features and physical likeness of this person." });
     parts.push({ 
       inlineData: { 
         mimeType: match ? match[1] : "image/png", 
@@ -182,26 +184,38 @@ export async function generateCharacterPortrait(
   }
 
   // Art Style References (Existing Cast)
-  styleReferences.forEach((img, idx) => {
-    const match = img.match(/^data:(.+);base64,(.+)$/);
-    if (match) {
-      parts.push({
-        inlineData: {
-          mimeType: match[1],
-          data: match[2]
-        }
-      });
-    }
-  });
+  if (styleReferences.length > 0) {
+    parts.push({ text: "STYLE REFERENCES: Strictly ADOPT the following art style, line work, and coloring for the final output." });
+    styleReferences.forEach((img, idx) => {
+      const match = img.match(/^data:(.+);base64,(.+)$/);
+      if (match) {
+        parts.push({
+          inlineData: {
+            mimeType: match[1],
+            data: match[2]
+          }
+        });
+      }
+    });
+  }
 
-  const identityInstruction = referenceImageBase64 ? "Maintain the physical identity and facial features of the first reference image provided." : "";
-  const styleInstruction = styleReferences.length > 0 ? "Strictly follow the exact art style, line work, coloring technique, and aesthetic of the other provided reference images." : `Use the style: ${artStyle}.`;
+  const identityInstruction = referenceImageBase64 
+    ? "Maintain the exact facial structure and physical identity from the IDENTITY REFERENCE image." 
+    : "";
+    
+  const styleInstruction = styleReferences.length > 0 
+    ? "MANDATORY: Convert the person into the EXACT visual art style shown in the STYLE REFERENCES. Match the stroke weight, shading, and saturation perfectly. DO NOT produce a realistic photograph." 
+    : `Use the master art style: ${artStyle}.`;
 
   parts.push({ 
-    text: `Generate a character portrait. Description: ${description}. Build/Size: ${size || 'Average'}. 
+    text: `ACTION: Generate a professional comic character portrait. 
+    Character Name/Description: ${description}. 
+    Physical Build: ${size || 'Average'}. 
+    
     ${identityInstruction} 
     ${styleInstruction} 
-    The final image should be a professional high-quality comic book character profile. Close-up face and upper torso.` 
+    
+    The final image MUST BE an artistic comic book character illustration. No photographic elements. Close-up face and upper torso.` 
   });
 
   const response = await generateWithRetry('gemini-2.5-flash-image', { 
@@ -216,9 +230,28 @@ export async function generateCharacterPortrait(
 }
 
 export async function generatePanelImage(promptText: string, characters: Character[], aspectRatio: AspectRatio = "16:9"): Promise<string> {
-  const parts = characters.map(c => ({ inlineData: { mimeType: "image/png", data: c.imageUrl.split(',')[1] } }));
-  parts.push({ text: `Generate a comic panel. Prompt: ${promptText}. Physical characteristics to maintain: ${characters.map(c => `${c.name} is ${c.size || 'Average'}`).join(', ')}. Ensure characters match references.` } as any);
-  const response = await generateWithRetry('gemini-2.5-flash-image', { contents: { parts }, config: { imageConfig: { aspectRatio } } });
+  const parts: any[] = [];
+  
+  characters.forEach((c, i) => {
+    parts.push({ text: `CHARACTER REFERENCE ${i+1} (${c.name}):` });
+    parts.push({ inlineData: { mimeType: "image/png", data: c.imageUrl.split(',')[1] } });
+  });
+
+  parts.push({ 
+    text: `Generate a comic panel based on the following narration. 
+    SCENE PROMPT: ${promptText}. 
+    
+    MAINTAIN VISUAL CONSISTENCY: 
+    ${characters.map((c, i) => `- Character ${i+1} is ${c.name}, ${c.size || 'Average'}. Match their face and costume from the reference.`).join('\n')}
+    
+    The art style must strictly follow the character references provided. High quality comic book composition.` 
+  } as any);
+
+  const response = await generateWithRetry('gemini-2.5-flash-image', { 
+    contents: { parts }, 
+    config: { imageConfig: { aspectRatio } } 
+  });
+  
   trackImageGeneration();
   const part = response.candidates?.[0]?.content?.parts.find((p: any) => p.inlineData);
   if (part?.inlineData) return `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
