@@ -112,15 +112,15 @@ const App: React.FC = () => {
   const handleNewProject = () => {
     const hasWork = project.characters.length > 0 || project.stories.some(s => s.panels.some(p => p.imageUrl));
     if (hasWork) {
-       if (!window.confirm("Start a new project? Any unsaved progress will be lost.")) {
+       if (!window.confirm("RESET ENTIRE PROJECT? All characters, issues, and generated art will be permanently deleted.")) {
          return;
        }
     }
 
-    const newStoryId = Math.random().toString(36).substr(2, 9);
+    const newStoryId = `story-${Math.random().toString(36).substr(2, 9)}`;
     const newProject: ComicProject = {
-      id: Math.random().toString(36).substr(2, 9),
-      title: 'NEW PROJECT',
+      id: `project-${Math.random().toString(36).substr(2, 9)}`,
+      title: 'UNTITLED PROJECT',
       characters: [],
       stories: [createNewStory(newStoryId, 1)],
       activeStoryId: newStoryId,
@@ -128,7 +128,14 @@ const App: React.FC = () => {
       referenceType: 'realistic',
       artStyle: 'American Comic Book (Modern)'
     };
+    
+    // Explicitly update state to clear everything
     setProject(newProject);
+    
+    // Reset local state helpers
+    setIsAddingChar(false);
+    setIsCastManagerOpen(false);
+    setIsDetectingStyle(false);
   };
 
   // --- Story Management ---
@@ -136,7 +143,7 @@ const App: React.FC = () => {
   const activeStory = project.stories.find(s => s.id === project.activeStoryId) || project.stories[0];
 
   const handleAddStory = () => {
-    const newId = Math.random().toString(36).substr(2, 9);
+    const newId = `story-${Math.random().toString(36).substr(2, 9)}`;
     const newStory = createNewStory(newId, project.stories.length + 1);
     setProject(prev => ({
       ...prev,
@@ -208,11 +215,11 @@ const App: React.FC = () => {
   const updatePanel = (panelId: string, updates: Partial<Panel>) => {
     setProject(prev => {
       const newStories = prev.stories.map(story => {
-        const hasPanel = story.panels.some(p => p.id === panelId);
+        const hasPanel = story.panels.some(p => String(p.id) === String(panelId));
         if (hasPanel) {
           return {
             ...story,
-            panels: story.panels.map(p => p.id === panelId ? { ...p, ...updates } : p)
+            panels: story.panels.map(p => String(p.id) === String(panelId) ? { ...p, ...updates } : p)
           };
         }
         return story;
@@ -222,14 +229,15 @@ const App: React.FC = () => {
   };
 
   const removePanel = (panelId: string) => {
-    console.log("Attempting to delete panel:", panelId);
+    console.log("Requesting deletion of panel:", panelId);
     setProject(prev => {
-      // Create a deep copy of stories to ensure state change triggers render
       const newStories = prev.stories.map(story => {
-        // Only modify if panel exists in this story
-        if (story.panels.some(p => p.id === panelId)) {
-          const filteredPanels = story.panels.filter(p => p.id !== panelId);
-          // Renumber remaining panels
+        // Find if the panel exists in this story by converting both IDs to strings for robust comparison
+        const panelExists = story.panels.some(p => String(p.id) === String(panelId));
+        
+        if (panelExists) {
+          const filteredPanels = story.panels.filter(p => String(p.id) !== String(panelId));
+          // Renumber remaining panels to maintain sequence
           const renumberedPanels = filteredPanels.map((p, idx) => ({
              ...p,
              pageNumber: idx + 1
@@ -340,7 +348,7 @@ const App: React.FC = () => {
              </div>
              {/* Toolbar */}
              <div className="flex bg-slate-800/50 rounded-lg p-1 gap-1 border border-white/5">
-               <button onClick={handleNewProject} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors" title="New Project">
+               <button onClick={handleNewProject} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors" title="New Project (Reset Everything)">
                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                </button>
                <button onClick={handleSaveProject} className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors" title="Save Project">

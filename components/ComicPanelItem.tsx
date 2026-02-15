@@ -301,19 +301,19 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
            )}
          </div>
 
-         {/* Delete Action - Final element in Left Column to ensure it is on top of everything */}
-         <div className="absolute top-6 right-6 z-50">
+         {/* Delete Action - Positioned above status layers with explicit high z-index and interaction handling */}
+         <div className="absolute top-6 right-6 z-[60]">
             <button 
               type="button"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                // Simple confirm
+                // Direct call without heavy bubbling
                 if (window.confirm(`Delete Panel ${panel.pageNumber}?`)) {
                   onDelete(panel.id);
                 }
               }}
-              className="bg-red-500 hover:bg-red-600 text-white p-3 rounded-full shadow-xl transition-all transform hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center border-2 border-white/10 z-50"
+              className="bg-red-500 hover:bg-red-600 text-white p-3 rounded-full shadow-2xl transition-all transform hover:scale-110 active:scale-90 cursor-pointer flex items-center justify-center border-2 border-white/20 group/delete"
               title="Delete Panel"
             >
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

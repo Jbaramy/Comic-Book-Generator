@@ -33,7 +33,7 @@ const trackImageGeneration = () => {
 };
 
 /**
- * Helper to retry generation on 429/Quota errors.
+ * Helper to retry generation on 429/503 errors.
  */
 async function generateWithRetry(
   model: string, 
@@ -48,16 +48,22 @@ async function generateWithRetry(
       return await ai.models.generateContent({ model, ...params });
     } catch (e: any) {
       lastError = e;
-      const isQuotaError = 
-        e.status === 429 || 
-        e.code === 429 || 
-        e.message?.includes('429') || 
-        e.message?.includes('quota') || 
-        e.message?.includes('RESOURCE_EXHAUSTED');
+      
+      // Handle high demand (503) and quota (429) errors
+      const errorMsg = e.message?.toLowerCase() || "";
+      const isRetryable = 
+        e.status === 429 || e.code === 429 || e.status === 503 || e.code === 503 ||
+        errorMsg.includes('429') || 
+        errorMsg.includes('503') || 
+        errorMsg.includes('quota') || 
+        errorMsg.includes('exhausted') ||
+        errorMsg.includes('high demand') ||
+        errorMsg.includes('temporary');
 
-      if (isQuotaError && i < retries - 1) {
-        const waitTime = (i + 1) * 10000; 
-        console.warn(`Quota hit for ${model}. Retrying in ${waitTime}ms...`);
+      if (isRetryable && i < retries - 1) {
+        // Exponential backoff: 2s, 4s, 8s, 16s...
+        const waitTime = Math.pow(2, i + 1) * 1000 + Math.random() * 1000;
+        console.warn(`Gemini API busy (${e.status || 'spike'}). Retrying in ${Math.round(waitTime)}ms... (Attempt ${i + 1}/${retries})`);
         await delay(waitTime);
         continue;
       }
