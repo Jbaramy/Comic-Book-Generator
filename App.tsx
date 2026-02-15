@@ -49,7 +49,6 @@ const App: React.FC = () => {
 
   const [isAddingChar, setIsAddingChar] = useState(false);
   const [isCastManagerOpen, setIsCastManagerOpen] = useState(false);
-  const [isDetectingStyle, setIsDetectingStyle] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [dailyUsage, setDailyUsage] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,6 +59,12 @@ const App: React.FC = () => {
     window.addEventListener('usage_updated', handleUsageUpdate);
     return () => window.removeEventListener('usage_updated', handleUsageUpdate);
   }, []);
+
+  const closeSidebarOnMobile = () => {
+    if (window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
+  };
 
   const handleResetProject = () => {
     if (window.confirm("RESET ENTIRE PROJECT? This will permanently delete all characters, art, and issues.")) {
@@ -76,6 +81,7 @@ const App: React.FC = () => {
       });
       setIsAddingChar(false);
       setIsCastManagerOpen(false);
+      closeSidebarOnMobile();
     }
   };
 
@@ -157,12 +163,36 @@ const App: React.FC = () => {
 
   return (
     <div className="flex h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
+      {/* Modals */}
       {isAddingChar && <AddCharacterWizard onClose={() => setIsAddingChar(false)} onAdd={handleAddCharacter} projectArtStyle={project.artStyle} existingCharacters={project.characters} />}
       {isCastManagerOpen && <CastManagerModal onClose={() => setIsCastManagerOpen(false)} onAddNew={() => { setIsCastManagerOpen(false); setIsAddingChar(true); }} characters={project.characters} activeCharacterIds={activeStory.activeCharacterIds} onToggleCharacter={toggleCharacterInIssue} onRemoveCharacter={removeCharacter} onUpdateCharacter={updateCharacter} />}
+      
+      {/* Mobile Sidebar Overlay */}
+      {isSidebarOpen && (
+        <div 
+          className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm md:hidden" 
+          onClick={() => setIsSidebarOpen(false)} 
+        />
+      )}
+
       <input type="file" ref={fileInputRef} style={{ display: 'none' }} accept=".json" onChange={handleLoadProjectFile} />
 
-      <aside className={`fixed md:static inset-y-0 left-0 z-50 w-80 bg-slate-900 border-r border-white/5 flex flex-col transition-transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-        <div className="p-5 border-b border-white/5 space-y-4">
+      {/* Side Panel */}
+      <aside className={`
+        fixed md:static inset-y-0 left-0 z-50 w-80 bg-slate-900 border-r border-white/5 flex flex-col transition-transform duration-300 ease-in-out
+        ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+      `}>
+        <div className="p-5 border-b border-white/5 space-y-4 relative">
+          {/* Mobile Close Button */}
+          <button 
+            onClick={() => setIsSidebarOpen(false)}
+            className="md:hidden absolute top-4 right-4 text-slate-400 hover:text-white"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+
           <div className="flex items-center justify-between">
             <h1 className="display-font text-2xl font-black text-white uppercase tracking-tight">COMIC<span className="text-yellow-400">AI</span></h1>
             <div className="flex gap-1">
@@ -210,7 +240,15 @@ const App: React.FC = () => {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Issue Cast</h2>
-              <button onClick={() => setIsCastManagerOpen(true)} className="text-[10px] text-yellow-400 font-bold hover:underline">Manage</button>
+              <button 
+                onClick={() => {
+                  setIsCastManagerOpen(true);
+                  closeSidebarOnMobile();
+                }} 
+                className="text-[10px] text-yellow-400 font-bold hover:underline"
+              >
+                Manage
+              </button>
             </div>
             <div className="space-y-3">
               {activeIssueCharacters.map(char => (
@@ -218,7 +256,15 @@ const App: React.FC = () => {
                   <CharacterCard character={char} onRemove={removeCharacter} onUpdate={updateCharacter} compact />
                 </div>
               ))}
-              <button onClick={() => setIsCastManagerOpen(true)} className="w-full py-3 border border-dashed border-white/10 rounded-xl text-slate-400 hover:text-white text-[10px] uppercase font-bold tracking-widest bg-white/5 hover:bg-white/10 transition-all">Add Cast Member</button>
+              <button 
+                onClick={() => {
+                  setIsCastManagerOpen(true);
+                  closeSidebarOnMobile();
+                }} 
+                className="w-full py-3 border border-dashed border-white/10 rounded-xl text-slate-400 hover:text-white text-[10px] uppercase font-bold tracking-widest bg-white/5 hover:bg-white/10 transition-all"
+              >
+                Add Cast Member
+              </button>
             </div>
           </div>
           
@@ -237,53 +283,69 @@ const App: React.FC = () => {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto relative">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black pointer-events-none -z-10"></div>
-        <div className="max-w-4xl mx-auto p-10 space-y-16 pb-32">
-          <div className="text-center space-y-4">
-            <input 
-              className="bg-transparent border-none text-center text-6xl font-black text-white uppercase focus:outline-none w-full display-font"
-              value={project.title}
-              onChange={(e) => setProject(prev => ({ ...prev, title: e.target.value }))}
-            />
-            <input 
-              className="bg-transparent border-none text-center text-xl font-bold text-yellow-400 uppercase tracking-[0.2em] focus:outline-none w-full"
-              value={activeStory.title}
-              onChange={(e) => updateActiveStoryTitle(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-16">
-            {activeStory.panels.map(panel => (
-              <ComicPanelItem 
-                key={panel.id} 
-                panel={panel} 
-                characters={activeIssueCharacters} 
-                aspectRatio={project.aspectRatio}
-                projectTitle={project.title}
-                artStyle={project.artStyle}
-                onUpdate={updatePanel}
-                onDelete={removePanel}
-              />
-            ))}
-          </div>
-
+      {/* Main Content Area */}
+      <main className="flex-1 overflow-y-auto relative flex flex-col">
+        {/* Mobile Sticky Header */}
+        <header className="md:hidden sticky top-0 z-30 bg-slate-900/90 backdrop-blur-md border-b border-white/5 p-4 flex items-center justify-between">
+          <h1 className="display-font text-lg font-black text-white uppercase tracking-tight">COMIC<span className="text-yellow-400">AI</span></h1>
           <button 
-            onClick={() => {
-              setProject(prev => ({
-                ...prev, stories: prev.stories.map(s => s.id === prev.activeStoryId ? {
-                  ...s, panels: [...s.panels, {
-                    id: `panel-${Math.random().toString(36).substring(2, 9)}`,
-                    pageNumber: s.panels.length + 1,
-                    narration: '', prompt: '', imageUrl: null, characterIds: [], characterOverrides: {}, status: 'idle'
-                  }]
-                } : s)
-              }));
-            }}
-            className="w-full py-8 border-2 border-dashed border-white/10 rounded-3xl text-slate-500 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all font-bold tracking-widest uppercase"
+            onClick={() => setIsSidebarOpen(true)}
+            className="text-white p-1 hover:bg-white/10 rounded transition-colors"
           >
-            Add Next Panel
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
           </button>
+        </header>
+
+        <div className="flex-1 relative">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-slate-900 via-slate-950 to-black pointer-events-none -z-10"></div>
+          <div className="max-w-4xl mx-auto p-4 md:p-10 space-y-12 md:space-y-16 pb-32">
+            <div className="text-center space-y-2 md:space-y-4 pt-4">
+              <input 
+                className="bg-transparent border-none text-center text-4xl md:text-6xl font-black text-white uppercase focus:outline-none w-full display-font"
+                value={project.title}
+                onChange={(e) => setProject(prev => ({ ...prev, title: e.target.value }))}
+              />
+              <input 
+                className="bg-transparent border-none text-center text-base md:text-xl font-bold text-yellow-400 uppercase tracking-[0.2em] focus:outline-none w-full"
+                value={activeStory.title}
+                onChange={(e) => updateActiveStoryTitle(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-12 md:space-y-16">
+              {activeStory.panels.map(panel => (
+                <ComicPanelItem 
+                  key={panel.id} 
+                  panel={panel} 
+                  characters={activeIssueCharacters} 
+                  aspectRatio={project.aspectRatio}
+                  projectTitle={project.title}
+                  artStyle={project.artStyle}
+                  onUpdate={updatePanel}
+                  onDelete={removePanel}
+                />
+              ))}
+            </div>
+
+            <button 
+              onClick={() => {
+                setProject(prev => ({
+                  ...prev, stories: prev.stories.map(s => s.id === prev.activeStoryId ? {
+                    ...s, panels: [...s.panels, {
+                      id: `panel-${Math.random().toString(36).substring(2, 9)}`,
+                      pageNumber: s.panels.length + 1,
+                      narration: '', prompt: '', imageUrl: null, characterIds: [], characterOverrides: {}, status: 'idle'
+                    }]
+                  } : s)
+                }));
+              }}
+              className="w-full py-6 md:py-8 border-2 border-dashed border-white/10 rounded-2xl md:rounded-3xl text-slate-500 hover:text-white hover:border-white/20 hover:bg-white/5 transition-all font-bold tracking-widest uppercase text-xs md:text-base"
+            >
+              Add Next Panel
+            </button>
+          </div>
         </div>
       </main>
     </div>
