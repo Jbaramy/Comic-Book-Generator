@@ -5,6 +5,7 @@ import CharacterCard from './components/CharacterCard.tsx';
 import ComicPanelItem from './components/ComicPanelItem.tsx';
 import AddCharacterWizard from './components/AddCharacterWizard.tsx';
 import CastManagerModal from './components/CastManagerModal.tsx';
+import SaveProjectModal from './components/SaveProjectModal.tsx';
 import { getUsageStats } from './services/geminiService.ts';
 
 const ART_STYLE_PRESETS = [
@@ -60,6 +61,7 @@ const App: React.FC = () => {
   const [isAddingChar, setIsAddingChar] = useState(false);
   const [isCastManagerOpen, setIsCastManagerOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [dailyUsage, setDailyUsage] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -73,14 +75,20 @@ const App: React.FC = () => {
   const closeSidebar = () => setIsSidebarOpen(false);
 
   // --- Save / Load Logic ---
-  const handleSaveProject = () => {
+  const handleOpenSaveModal = () => {
+    setIsSaveModalOpen(true);
+  };
+
+  const handleConfirmSave = (filename: string) => {
+    const safeName = filename.trim() || "untitled_project";
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(project));
     const link = document.createElement('a');
     link.href = dataStr;
-    link.download = `${project.title.replace(/\s+/g, '_')}_project.json`;
+    link.download = `${safeName.replace(/\s+/g, '_')}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setIsSaveModalOpen(false);
   };
 
   const handleLoadProjectFile = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -123,6 +131,35 @@ const App: React.FC = () => {
   const updateActiveStoryTitle = (t: string) => setProject(prev => ({
     ...prev, stories: prev.stories.map(s => s.id === prev.activeStoryId ? { ...s, title: t } : s)
   }));
+
+  const handleAddStory = () => {
+    const nextNum = project.stories.length + 1;
+    const newId = `story-${Math.random().toString(36).substring(2, 9)}`;
+    const newStory = createNewStory(newId, nextNum);
+    setProject(prev => ({
+      ...prev,
+      stories: [...prev.stories, newStory],
+      activeStoryId: newId
+    }));
+  };
+
+  const handleDeleteStory = (e: React.MouseEvent, storyId: string) => {
+    e.stopPropagation();
+    if (project.stories.length <= 1) {
+      alert("At least one act is required.");
+      return;
+    }
+    if (window.confirm("Delete this Act permanently?")) {
+      setProject(prev => {
+        const remaining = prev.stories.filter(s => s.id !== storyId);
+        return {
+          ...prev,
+          stories: remaining,
+          activeStoryId: prev.activeStoryId === storyId ? remaining[0].id : prev.activeStoryId
+        };
+      });
+    }
+  };
 
   const handleAddCharacter = async (char: Character) => {
     if (project.characters.length >= 50) {
@@ -186,6 +223,7 @@ const App: React.FC = () => {
       {/* Modals */}
       {isAddingChar && <AddCharacterWizard onClose={() => setIsAddingChar(false)} onAdd={handleAddCharacter} projectArtStyle={project.artStyle} existingCharacters={project.characters} />}
       {isCastManagerOpen && <CastManagerModal onClose={() => setIsCastManagerOpen(false)} onAddNew={() => { setIsCastManagerOpen(false); setIsAddingChar(true); }} characters={project.characters} activeCharacterIds={activeStory.activeCharacterIds} onToggleCharacter={toggleCharacterInIssue} onRemoveCharacter={removeCharacter} onUpdateCharacter={updateCharacter} />}
+      {isSaveModalOpen && <SaveProjectModal initialFilename={project.title.replace(/\s+/g, '_')} onConfirm={handleConfirmSave} onCancel={() => setIsSaveModalOpen(false)} />}
       
       {/* File Input Hidden */}
       <input type="file" ref={fileInputRef} onChange={handleLoadProjectFile} style={{display: 'none'}} accept=".json" />
@@ -304,7 +342,7 @@ const App: React.FC = () => {
 
         {/* Action Bar: Save / Load */}
         <div className="p-4 grid grid-cols-2 gap-3 border-b border-white/5">
-           <button onClick={handleSaveProject} className="flex items-center justify-center gap-2 py-3 bg-indigo-600/10 hover:bg-indigo-600 text-indigo-400 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border border-indigo-500/20">
+           <button onClick={handleOpenSaveModal} className="flex items-center justify-center gap-2 py-3 bg-indigo-600/10 hover:bg-indigo-600 text-indigo-400 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border border-indigo-500/20">
              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
              Save
            </button>
@@ -315,6 +353,44 @@ const App: React.FC = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide">
+          <section className="space-y-4 border-b border-white/5 pb-6">
+             <div className="flex items-center justify-between">
+                <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Story Timeline</h3>
+                <button onClick={handleAddStory} className="text-[10px] font-bold text-indigo-400 hover:text-indigo-300 transition-colors uppercase">+ New Act</button>
+             </div>
+             <div className="flex flex-col gap-2">
+                {project.stories.map((story, index) => (
+                   <div 
+                      key={story.id}
+                      onClick={() => setProject(prev => ({ ...prev, activeStoryId: story.id }))}
+                      className={`
+                        relative flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer group
+                        ${project.activeStoryId === story.id 
+                          ? 'bg-indigo-600/10 border-indigo-500/50 text-white shadow-lg shadow-indigo-500/10' 
+                          : 'bg-slate-800/40 border-white/5 text-slate-400 hover:bg-slate-800 hover:border-white/10'}
+                      `}
+                   >
+                      <div className="flex flex-col min-w-0">
+                         <span className="text-[9px] font-black uppercase tracking-widest opacity-60">Act {index + 1}</span>
+                         <span className="text-xs font-bold truncate pr-2">{story.title}</span>
+                      </div>
+                      
+                      {project.activeStoryId === story.id ? (
+                        <div className="w-2 h-2 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.8)] flex-shrink-0"></div>
+                      ) : (
+                         <button 
+                           onClick={(e) => handleDeleteStory(e, story.id)}
+                           className="opacity-0 group-hover:opacity-100 p-1.5 hover:bg-red-500/20 text-slate-500 hover:text-red-400 rounded-lg transition-all"
+                           title="Delete Act"
+                         >
+                           <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+                         </button>
+                      )}
+                   </div>
+                ))}
+             </div>
+          </section>
+
           <section className="space-y-4">
              <div className="flex items-center justify-between">
                 <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Project Cast</h3>
