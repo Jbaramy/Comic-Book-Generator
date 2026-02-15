@@ -45,7 +45,7 @@ const CastManagerModal: React.FC<CastManagerModalProps> = ({
         <div className="px-8 py-4 bg-indigo-600/5 border-b border-white/5 flex items-center justify-between">
            <div className="flex gap-8">
               <div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">
-                Total Roster: <span className="text-white ml-1">{characters.length}/5</span>
+                Total Roster: <span className="text-white ml-1">{characters.length}/50</span>
               </div>
               <div className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">
                 Active In Act: <span className="text-indigo-400 ml-1">{activeCharacterIds.length}</span>
@@ -58,7 +58,7 @@ const CastManagerModal: React.FC<CastManagerModalProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             
             {/* Add New Button */}
-            {characters.length < 5 && (
+            {characters.length < 50 && (
               <button 
                 onClick={onAddNew}
                 className="flex flex-col items-center justify-center gap-4 h-full min-h-[200px] border-2 border-dashed border-white/5 hover:border-indigo-500/40 rounded-[2rem] bg-white/5 hover:bg-indigo-600/5 transition-all group"

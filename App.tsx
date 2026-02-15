@@ -125,8 +125,8 @@ const App: React.FC = () => {
   }));
 
   const handleAddCharacter = async (char: Character) => {
-    if (project.characters.length >= 5) {
-      alert("Maximum of 5 characters reached for this free project.");
+    if (project.characters.length >= 50) {
+      alert("Maximum of 50 characters reached for this free project.");
       return;
     }
     setProject(prev => ({ 
@@ -321,7 +321,7 @@ const App: React.FC = () => {
                 <button onClick={() => setIsCastManagerOpen(true)} className="text-[10px] font-bold text-indigo-400 hover:text-indigo-300 transition-colors uppercase">Manage</button>
              </div>
              <div className="flex flex-wrap gap-2">
-                {activeIssueCharacters.slice(0, 5).map(char => (
+                {activeIssueCharacters.slice(0, 50).map(char => (
                    <div key={char.id} className="w-10 h-10 rounded-full border border-white/10 overflow-hidden ring-2 ring-transparent hover:ring-indigo-500 transition-all">
                       <img src={char.imageUrl} className="w-full h-full object-cover" title={char.name} />
                    </div>
