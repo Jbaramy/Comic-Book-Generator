@@ -240,27 +240,7 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
             </div>
          </div>
          
-         {/* Delete Action - Enhanced Visibility and Clickability */}
-         <div className="absolute top-6 right-6 z-40">
-            <button 
-              type="button"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if(window.confirm("Are you sure you want to delete this panel?")) {
-                  onDelete(panel.id);
-                }
-              }}
-              className="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white p-2.5 rounded-full backdrop-blur border border-red-500/20 hover:border-red-500 shadow-lg transition-all transform hover:scale-110 cursor-pointer pointer-events-auto flex items-center justify-center group/del"
-              title="Delete Panel"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-              <span className="hidden group-hover/del:inline-block ml-2 text-xs font-bold pr-1">DELETE</span>
-            </button>
-         </div>
-
+         {/* Status Layers */}
          {renderStatusLayer()}
 
          <div className={`relative w-full max-w-4xl mx-auto ${getAspectRatioClass()} bg-slate-800/50 rounded-xl overflow-hidden shadow-2xl border border-white/5`}>
@@ -319,6 +299,27 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
                 </div>
              </div>
            )}
+         </div>
+
+         {/* Delete Action - Final element in Left Column to ensure it is on top of everything */}
+         <div className="absolute top-6 right-6 z-50">
+            <button 
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                // Simple confirm
+                if (window.confirm(`Delete Panel ${panel.pageNumber}?`)) {
+                  onDelete(panel.id);
+                }
+              }}
+              className="bg-red-500 hover:bg-red-600 text-white p-3 rounded-full shadow-xl transition-all transform hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center border-2 border-white/10 z-50"
+              title="Delete Panel"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
          </div>
       </div>
 

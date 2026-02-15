@@ -26,7 +26,7 @@ const createNewStory = (id: string, number: number): Story => ({
   title: `Issue #${number}`,
   activeCharacterIds: [],
   panels: Array.from({ length: 3 }, (_, i) => ({
-    id: Math.random().toString(36).substr(2, 9),
+    id: `panel-${Math.random().toString(36).substr(2, 9)}`, // Prefix IDs for clarity
     pageNumber: i + 1,
     narration: '',
     prompt: '',
@@ -222,20 +222,30 @@ const App: React.FC = () => {
   };
 
   const removePanel = (panelId: string) => {
+    console.log("Attempting to delete panel:", panelId);
     setProject(prev => {
+      // Create a deep copy of stories to ensure state change triggers render
       const newStories = prev.stories.map(story => {
-        // Find if this story contains the panel to be deleted
-        const hasPanel = story.panels.some(p => p.id === panelId);
-        if (hasPanel) {
+        // Only modify if panel exists in this story
+        if (story.panels.some(p => p.id === panelId)) {
+          const filteredPanels = story.panels.filter(p => p.id !== panelId);
+          // Renumber remaining panels
+          const renumberedPanels = filteredPanels.map((p, idx) => ({
+             ...p,
+             pageNumber: idx + 1
+          }));
           return {
             ...story,
-            panels: story.panels.filter(p => p.id !== panelId)
-              .map((p, index) => ({ ...p, pageNumber: index + 1 })) // Renumber panels
+            panels: renumberedPanels
           };
         }
         return story;
       });
-      return { ...prev, stories: newStories };
+      
+      return {
+        ...prev,
+        stories: newStories
+      };
     });
   };
 
@@ -551,7 +561,7 @@ const App: React.FC = () => {
                    setProject(prev => {
                      const newStory = prev.stories.map(s => s.id === prev.activeStoryId 
                         ? { ...s, panels: [...s.panels, {
-                             id: Math.random().toString(36).substr(2, 9),
+                             id: `panel-${Math.random().toString(36).substr(2, 9)}`,
                              pageNumber: s.panels.length + 1,
                              narration: '',
                              prompt: '',
