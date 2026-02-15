@@ -30,7 +30,7 @@ const CharacterCard: React.FC<CharacterCardProps> = ({
 
   if (isEditing) {
     return (
-      <div className="bg-slate-900/90 backdrop-blur-xl border border-indigo-500/30 rounded-2xl p-4 space-y-4 shadow-2xl animate-in zoom-in-95" onClick={e => e.stopPropagation()}>
+      <div className="bg-slate-900/90 backdrop-blur-xl border border-indigo-500/30 rounded-2xl p-4 space-y-4 shadow-2xl animate-in zoom-in-95 w-full" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-3">
            <div className="w-12 h-12 rounded-xl overflow-hidden ring-1 ring-white/10 shadow-inner bg-slate-800">
              <img src={character.imageUrl} className="w-full h-full object-cover" />
@@ -61,7 +61,7 @@ const CharacterCard: React.FC<CharacterCardProps> = ({
     <div 
       onClick={onClick}
       className={`
-        relative group flex items-center gap-4 transition-all rounded-2xl p-3 border
+        relative group flex items-center gap-4 transition-all rounded-2xl p-3 border w-full
         ${onClick ? 'cursor-pointer' : ''}
         ${isSelected ? 'bg-indigo-600/10 border-indigo-500/50 shadow-[0_10px_30px_rgba(79,70,229,0.15)]' : 'bg-slate-900/40 border-white/5 hover:border-white/10 hover:bg-slate-900/60'}
       `}

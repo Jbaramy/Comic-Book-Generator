@@ -83,11 +83,11 @@ const CastManagerModal: React.FC<CastManagerModalProps> = ({
                   key={char.id} 
                   onClick={() => onToggleCharacter(char.id)}
                   className={`
-                    relative rounded-[2rem] border-2 transition-all cursor-pointer overflow-hidden group/card
+                    relative rounded-[2rem] border-2 transition-all cursor-pointer overflow-hidden group/card flex flex-col h-full min-h-[200px]
                     ${isSelected ? 'border-indigo-500 bg-indigo-500/5 shadow-2xl' : 'border-white/5 bg-slate-950/40 hover:border-white/10'}
                   `}
                 >
-                  <div className="p-4">
+                  <div className="p-4 flex-1 flex items-center w-full">
                     <CharacterCard 
                       character={char} 
                       onRemove={onRemoveCharacter} 

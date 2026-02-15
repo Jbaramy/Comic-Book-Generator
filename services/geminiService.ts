@@ -161,14 +161,54 @@ export async function describeCharacterFromImage(imageBase64: string): Promise<s
   return response.text?.trim() || "A mysterious figure.";
 }
 
-export async function generateCharacterPortrait(description: string, artStyle: string, size?: string, referenceImageBase64?: string): Promise<string> {
+export async function generateCharacterPortrait(
+  description: string, 
+  artStyle: string, 
+  size?: string, 
+  referenceImageBase64?: string,
+  styleReferences: string[] = []
+): Promise<string> {
   const parts: any[] = [];
+  
+  // Person/Identity Reference (if provided)
   if (referenceImageBase64) {
     const match = referenceImageBase64.match(/^data:(.+);base64,(.+)$/);
-    parts.push({ inlineData: { mimeType: match ? match[1] : "image/png", data: match ? match[2] : referenceImageBase64 } });
+    parts.push({ 
+      inlineData: { 
+        mimeType: match ? match[1] : "image/png", 
+        data: match ? match[2] : referenceImageBase64 
+      } 
+    });
   }
-  parts.push({ text: `Generate a character portrait. Name/Description: ${description}. Build/Size: ${size || 'Average'}. Style: ${artStyle}. Close-up face and upper torso.` });
-  const response = await generateWithRetry('gemini-2.5-flash-image', { contents: { parts }, config: { imageConfig: { aspectRatio: "1:1" } } });
+
+  // Art Style References (Existing Cast)
+  styleReferences.forEach((img, idx) => {
+    const match = img.match(/^data:(.+);base64,(.+)$/);
+    if (match) {
+      parts.push({
+        inlineData: {
+          mimeType: match[1],
+          data: match[2]
+        }
+      });
+    }
+  });
+
+  const identityInstruction = referenceImageBase64 ? "Maintain the physical identity and facial features of the first reference image provided." : "";
+  const styleInstruction = styleReferences.length > 0 ? "Strictly follow the exact art style, line work, coloring technique, and aesthetic of the other provided reference images." : `Use the style: ${artStyle}.`;
+
+  parts.push({ 
+    text: `Generate a character portrait. Description: ${description}. Build/Size: ${size || 'Average'}. 
+    ${identityInstruction} 
+    ${styleInstruction} 
+    The final image should be a professional high-quality comic book character profile. Close-up face and upper torso.` 
+  });
+
+  const response = await generateWithRetry('gemini-2.5-flash-image', { 
+    contents: { parts }, 
+    config: { imageConfig: { aspectRatio: "1:1" } } 
+  });
+
   trackImageGeneration();
   const part = response.candidates?.[0]?.content?.parts.find((p: any) => p.inlineData);
   if (part?.inlineData) return `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`;
