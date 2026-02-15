@@ -7,6 +7,7 @@ export interface Character {
   name: string;
   description: string;
   imageUrl: string; // Base64
+  size?: string; // e.g. "Tall", "Petite", "Muscular", "Average"
 }
 
 export interface Panel {
@@ -18,6 +19,7 @@ export interface Panel {
   status: 'idle' | 'analyzing' | 'clarifying' | 'generating' | 'completed' | 'error';
   clarifyingQuestions?: string[];
   answers?: string[];
+  aspectRatio?: AspectRatio; // Per-panel aspect ratio
   
   // New fields for per-panel character management
   characterIds: string[]; // IDs of characters present in this specific panel

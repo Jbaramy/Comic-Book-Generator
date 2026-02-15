@@ -34,7 +34,6 @@ async function generateWithRetry(
 
   for (let i = 0; i < retries; i++) {
     try {
-      // Always create a new instance right before the call
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || "" });
       const response = await ai.models.generateContent({ model, ...params });
       return response;
@@ -43,7 +42,6 @@ async function generateWithRetry(
       const errorMsg = e.message?.toLowerCase() || "";
       const status = e.status || e.code;
       
-      // Retry on 429 (quota), 503 (high demand/unavailable), or specific messages
       const isRetryable = 
         status === 429 || status === 503 ||
         errorMsg.includes('high demand') || 
@@ -138,13 +136,15 @@ export async function getClarifyingQuestions(narration: string, characters: Char
 
 export async function refinePrompt(narration: string, charactersInScene: Character[], answers: string[] = [], overallStyle: string = "Comic art"): Promise<string> {
   const response = await generateWithRetry('gemini-3-flash-preview', {
-    contents: `Create a detailed visual prompt for: "${narration}". Styles: ${overallStyle}. Characters: ${charactersInScene.map(c => `${c.name}: ${c.description}`).join('; ')}.`
+    contents: `Create a detailed visual prompt for: "${narration}". Styles: ${overallStyle}. Characters: ${charactersInScene.map(c => `${c.name} (${c.size || 'Average build'}): ${c.description}`).join('; ')}. Any specific answers: ${answers.join(', ')}.`
   });
   return response.text || narration;
 }
 
-export async function generateCharacterDescription(name: string): Promise<string> {
-  const response = await generateWithRetry('gemini-3-flash-preview', { contents: `Visual description for a comic character named "${name}". Max 20 words.` });
+export async function generateCharacterDescription(name: string, size?: string): Promise<string> {
+  const response = await generateWithRetry('gemini-3-flash-preview', { 
+    contents: `Visual description for a comic character named "${name}" with a ${size || 'average'} build. Max 20 words.` 
+  });
   return response.text?.trim() || "A character.";
 }
 
@@ -154,20 +154,20 @@ export async function describeCharacterFromImage(imageBase64: string): Promise<s
     contents: {
       parts: [
         { inlineData: { mimeType: match ? match[1] : "image/png", data: match ? match[2] : imageBase64 } },
-        { text: "Describe this character's appearance and costume concisely." }
+        { text: "Describe this character's appearance, costume, and physical build/size concisely." }
       ]
     }
   });
   return response.text?.trim() || "A mysterious figure.";
 }
 
-export async function generateCharacterPortrait(description: string, artStyle: string, referenceImageBase64?: string): Promise<string> {
+export async function generateCharacterPortrait(description: string, artStyle: string, size?: string, referenceImageBase64?: string): Promise<string> {
   const parts: any[] = [];
   if (referenceImageBase64) {
     const match = referenceImageBase64.match(/^data:(.+);base64,(.+)$/);
     parts.push({ inlineData: { mimeType: match ? match[1] : "image/png", data: match ? match[2] : referenceImageBase64 } });
   }
-  parts.push({ text: `Generate a character portrait. Description: ${description}. Style: ${artStyle}. Close-up face.` });
+  parts.push({ text: `Generate a character portrait. Name/Description: ${description}. Build/Size: ${size || 'Average'}. Style: ${artStyle}. Close-up face and upper torso.` });
   const response = await generateWithRetry('gemini-2.5-flash-image', { contents: { parts }, config: { imageConfig: { aspectRatio: "1:1" } } });
   trackImageGeneration();
   const part = response.candidates?.[0]?.content?.parts.find((p: any) => p.inlineData);
@@ -177,7 +177,7 @@ export async function generateCharacterPortrait(description: string, artStyle: s
 
 export async function generatePanelImage(promptText: string, characters: Character[], aspectRatio: AspectRatio = "16:9"): Promise<string> {
   const parts = characters.map(c => ({ inlineData: { mimeType: "image/png", data: c.imageUrl.split(',')[1] } }));
-  parts.push({ text: `Generate a comic panel. Prompt: ${promptText}. Ensure characters match references.` } as any);
+  parts.push({ text: `Generate a comic panel. Prompt: ${promptText}. Physical characteristics to maintain: ${characters.map(c => `${c.name} is ${c.size || 'Average'}`).join(', ')}. Ensure characters match references.` } as any);
   const response = await generateWithRetry('gemini-2.5-flash-image', { contents: { parts }, config: { imageConfig: { aspectRatio } } });
   trackImageGeneration();
   const part = response.candidates?.[0]?.content?.parts.find((p: any) => p.inlineData);

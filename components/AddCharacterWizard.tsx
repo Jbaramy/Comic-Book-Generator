@@ -10,12 +10,23 @@ interface AddCharacterWizardProps {
   existingCharacters: Character[];
 }
 
-const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd, projectArtStyle, existingCharacters }) => {
+const SIZE_OPTIONS = [
+  "Average Build",
+  "Statuesque & Powerful",
+  "Petite & Agile",
+  "Hulking Behemoth",
+  "Lanky & Sinister",
+  "Robust & Sturdy",
+  "Youthful / Small",
+  "Colossal"
+];
+
+const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd, projectArtStyle }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [size, setSize] = useState(SIZE_OPTIONS[0]);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [isGenerated, setIsGenerated] = useState(false);
-  
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState('');
 
@@ -27,198 +38,164 @@ const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd,
         const result = reader.result as string;
         setPreviewImage(result);
         setIsGenerated(false);
-        
-        // Auto-analyze description if currently empty
-        if (!description) {
-          setIsLoading(true);
-          setLoadingMessage("Analyzing character design...");
-          try {
-             const desc = await describeCharacterFromImage(result);
-             setDescription(desc);
-          } catch(e) {
-             console.error("Analysis failed", e);
-          } finally {
-             setIsLoading(false);
-          }
-        }
+        setIsLoading(true);
+        setLoadingMessage("Decoding visual features...");
+        try {
+           const desc = await describeCharacterFromImage(result);
+           setDescription(desc);
+        } catch(e) { console.error(e); } finally { setIsLoading(false); }
       };
       reader.readAsDataURL(file);
     }
   };
 
   const handleGeneratePreview = async () => {
-    if (!name) return alert("Please enter a character name.");
-    
+    if (!name) return alert("Enter a name first.");
     setIsLoading(true);
-    setLoadingMessage("Designing character...");
+    setLoadingMessage("Consulting character files...");
     try {
       let finalDesc = description;
       if (!finalDesc) {
-        setLoadingMessage("Writing character profile...");
-        finalDesc = await generateCharacterDescription(name);
+        setLoadingMessage("Drafting physical profile...");
+        finalDesc = await generateCharacterDescription(name, size);
         setDescription(finalDesc);
       }
-      
-      setLoadingMessage("Generating portrait...");
-      const img = await generateCharacterPortrait(finalDesc, projectArtStyle);
-      
+      setLoadingMessage("Rendering portrait...");
+      const img = await generateCharacterPortrait(finalDesc, projectArtStyle, size);
       setPreviewImage(img);
       setIsGenerated(true);
     } catch (e) {
       console.error(e);
-      alert("Generation failed. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
+      alert("Render failed.");
+    } finally { setIsLoading(false); }
   };
 
   const handleConfirmAdd = () => {
-    if (!name) return alert("Please enter a name.");
-    if (!previewImage) return alert("Please create or upload a visual design.");
-
+    if (!name || !previewImage) return;
     onAdd({
       id: Math.random().toString(36).substr(2, 9),
       name,
-      description: description || "No description provided.",
-      imageUrl: previewImage
+      description: description || "No profile data.",
+      imageUrl: previewImage,
+      size
     });
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-white/10 shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl p-8 relative animate-in fade-in zoom-in-95">
-        <button onClick={onClose} className="absolute top-6 right-6 text-slate-500 hover:text-white transition-colors">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-2xl" onClick={onClose}></div>
+      
+      <div className="relative bg-slate-900 border border-white/10 shadow-[0_50px_100px_rgba(0,0,0,0.8)] w-full max-w-5xl max-h-[95vh] overflow-y-auto rounded-[2.5rem] flex flex-col animate-in fade-in zoom-in-95 duration-500">
+        <button onClick={onClose} className="absolute top-8 right-8 text-slate-500 hover:text-white transition-all z-20">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
 
-        <h2 className="display-font text-3xl font-black text-white mb-2 tracking-tight">Add New Character</h2>
-        <p className="text-slate-400 mb-8">Upload an existing comic design or generate one from scratch.</p>
+        <div className="p-10 md:p-16 space-y-12">
+           <header className="space-y-4">
+              <h2 className="display-font text-5xl font-black text-white tracking-tight leading-none uppercase">Character Foundry</h2>
+              <p className="text-slate-400 text-sm font-medium max-w-lg leading-relaxed uppercase tracking-widest opacity-60">Architecting the visual identity of your studio cast.</p>
+           </header>
 
-        {/* LOADING STATE */}
-        {isLoading && (
-          <div className="flex flex-col items-center justify-center py-24 space-y-8">
-            <div className="relative w-24 h-24">
-               <div className="absolute inset-0 border-4 border-slate-800 rounded-full"></div>
-               <div className="absolute inset-0 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin"></div>
-            </div>
-            <p className="text-xl font-bold text-white animate-pulse tracking-wide text-center">{loadingMessage}</p>
-          </div>
-        )}
-
-        {/* INPUT FORM */}
-        {!isLoading && (
-          <div className="space-y-10">
-            <div className="flex gap-10 flex-col md:flex-row">
-              {/* Left: Identity */}
-              <div className="flex-1 space-y-6">
-                <div className="space-y-3">
-                  <label className="text-xs uppercase font-bold text-slate-400 tracking-widest">1. Character Identity</label>
-                  <input 
-                    type="text" 
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-5 py-4 text-white focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400 outline-none font-bold text-xl placeholder-slate-700 transition-all"
-                    placeholder="e.g. Captain Solar"
-                    autoFocus
-                  />
+           {isLoading ? (
+             <div className="py-32 flex flex-col items-center justify-center space-y-10">
+                <div className="relative w-32 h-32">
+                   <div className="absolute inset-0 border-[6px] border-slate-800 rounded-full"></div>
+                   <div className="absolute inset-0 border-[6px] border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
                 </div>
-                
-                <div className="space-y-3">
-                  <label className="text-xs uppercase font-bold text-slate-400 tracking-widest">2. Visual Design</label>
-                  <div className={`
-                    border-2 border-dashed rounded-xl h-64 flex items-center justify-center relative group transition-all overflow-hidden
-                    ${previewImage ? 'border-yellow-400/50 bg-slate-950' : 'border-slate-700 bg-slate-950 hover:border-slate-500 hover:bg-slate-900'}
-                  `}>
-                    {previewImage ? (
-                      <div className="relative h-full w-full p-2">
-                        <img src={previewImage} className="h-full w-full object-contain rounded-lg shadow-lg" />
-                        
-                        {/* Overlay Controls */}
-                        <div className="absolute top-4 right-4 flex gap-2">
-                            {/* Clear Button */}
-                            <button 
-                              onClick={(e) => {
-                                 e.preventDefault();
-                                 setPreviewImage(null);
-                                 setIsGenerated(false);
-                              }}
-                              className="bg-black/60 hover:bg-red-500 text-white rounded-full p-2 backdrop-blur transition-colors shadow-lg border border-white/10"
-                              title="Clear Image"
-                            >
-                               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
-                            </button>
-                        </div>
-                        
-                        {!isGenerated && <div className="absolute bottom-4 left-4 bg-black/60 text-white text-xs px-3 py-1 rounded-full backdrop-blur border border-white/10">Uploaded Design</div>}
-                        {isGenerated && <div className="absolute bottom-4 left-4 bg-indigo-600/80 text-white text-xs px-3 py-1 rounded-full backdrop-blur border border-white/10">AI Generated</div>}
+                <div className="text-center space-y-2">
+                   <p className="text-xl font-black text-white uppercase tracking-[0.4em] animate-pulse">{loadingMessage}</p>
+                   <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Awaiting Studio AI Confirmation</p>
+                </div>
+             </div>
+           ) : (
+             <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
+                <div className="space-y-10">
+                   <section className="space-y-4">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">1. Identity & Physique</label>
+                      <input 
+                        type="text" value={name} onChange={(e) => setName(e.target.value)}
+                        className="w-full bg-slate-950 border border-white/5 rounded-3xl px-8 py-6 text-white text-3xl font-black focus:border-indigo-500/50 outline-none placeholder-slate-800 transition-all display-font"
+                        placeholder="IDENTIFIER"
+                      />
+                      <div className="grid grid-cols-2 gap-2 mt-4">
+                        {SIZE_OPTIONS.map(opt => (
+                          <button
+                            key={opt} onClick={() => setSize(opt)}
+                            className={`px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${size === opt ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-950 text-slate-500 border-white/5 hover:border-white/10'}`}
+                          >
+                            {opt}
+                          </button>
+                        ))}
                       </div>
-                    ) : (
-                      <div className="text-center text-slate-500">
-                        <div className="w-16 h-16 bg-slate-900 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
-                             <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                        </div>
-                        <span className="text-sm font-bold uppercase tracking-wide">Upload Comic Design</span>
-                        <p className="text-xs text-slate-600 mt-1">or use AI Generation below</p>
-                      </div>
-                    )}
-                    
-                    {/* File Input is always there to allow drag/drop or click to replace if empty */}
-                    {!previewImage && (
-                        <input type="file" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" />
-                    )}
-                  </div>
-                </div>
-              </div>
+                   </section>
 
-              {/* Right: Description or Actions */}
-              <div className="flex-1 space-y-6">
-                <div className="space-y-3 h-full flex flex-col">
-                  <label className="text-xs uppercase font-bold text-slate-400 tracking-widest">3. Description</label>
-                  <textarea 
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder={previewImage ? "Refine details about this design..." : "Describe appearance, costume, colors for generation..."}
-                    className="flex-1 w-full bg-slate-950 border border-slate-700 rounded-xl px-5 py-4 text-white focus:border-yellow-400 focus:ring-1 focus:ring-yellow-400 outline-none resize-none placeholder-slate-700 transition-all text-sm leading-relaxed"
-                    style={{ minHeight: '120px' }}
-                  />
+                   <section className="space-y-4">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">2. Visual Matrix</label>
+                      <div className={`
+                        relative h-80 rounded-[2.5rem] border-2 border-dashed flex items-center justify-center overflow-hidden transition-all
+                        ${previewImage ? 'border-indigo-500/30 bg-slate-950 shadow-2xl' : 'border-slate-800 bg-slate-950 hover:border-slate-700'}
+                      `}>
+                        {previewImage ? (
+                          <>
+                             <img src={previewImage} className="w-full h-full object-contain p-4" />
+                             <button onClick={() => setPreviewImage(null)} className="absolute top-6 right-6 bg-slate-900/80 p-3 rounded-full border border-white/10 text-red-400 hover:scale-110 transition-all">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" /></svg>
+                             </button>
+                             <div className="absolute bottom-6 left-6 bg-indigo-600 text-white text-[9px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest">{isGenerated ? 'AI Render' : 'Visual Capture'}</div>
+                          </>
+                        ) : (
+                          <div className="text-center space-y-4 px-10">
+                             <div className="w-20 h-20 bg-slate-900 rounded-[2rem] flex items-center justify-center mx-auto ring-1 ring-white/5">
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                             </div>
+                             <div>
+                                <p className="text-xs font-black text-slate-400 uppercase tracking-widest">Import Reference File</p>
+                                <p className="text-[10px] text-slate-600 mt-1">Drag and drop or browse files</p>
+                             </div>
+                             <input type="file" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" accept="image/*" />
+                          </div>
+                        )}
+                      </div>
+                   </section>
                 </div>
-              </div>
-            </div>
-            
-            <div className="pt-8 border-t border-white/5 flex gap-4">
-               {previewImage ? (
-                 <>
-                    <button 
-                        onClick={handleConfirmAdd}
-                        className="flex-1 bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-300 hover:to-orange-400 text-black font-black text-lg py-5 rounded-2xl shadow-xl shadow-orange-500/20 transform hover:scale-[1.01] transition-all flex items-center justify-center gap-3"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                        ADD CHARACTER
-                    </button>
-                    {isGenerated && (
+
+                <div className="flex flex-col space-y-10">
+                   <section className="flex-1 space-y-4 flex flex-col">
+                      <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.3em]">3. Aesthetic Manifest</label>
+                      <textarea 
+                        value={description} onChange={(e) => setDescription(e.target.value)}
+                        placeholder="Costume specifics, color palette, notable traits..."
+                        className="flex-1 w-full bg-slate-950 border border-white/5 rounded-[2rem] px-8 py-8 text-white text-sm outline-none focus:border-indigo-500/50 resize-none leading-relaxed transition-all placeholder-slate-800"
+                      />
+                   </section>
+
+                   <footer className="pt-10 flex flex-col md:flex-row gap-4">
+                      {previewImage ? (
                         <button 
-                            onClick={handleGeneratePreview}
-                            className="px-6 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-2xl border border-white/10 transition-colors flex items-center gap-2"
-                            title="Regenerate with same description"
+                          onClick={handleConfirmAdd}
+                          className="flex-1 bg-white text-black font-black py-6 rounded-3xl text-sm uppercase tracking-widest hover:bg-slate-200 transition-all flex items-center justify-center gap-3 shadow-[0_20px_40px_rgba(255,255,255,0.1)]"
                         >
-                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                          Forge Character
                         </button>
-                    )}
-                 </>
-               ) : (
-                 <button 
-                    onClick={handleGeneratePreview}
-                    disabled={!name}
-                    className="w-full bg-white text-black font-black text-lg py-5 rounded-2xl shadow-xl hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transform hover:scale-[1.01] transition-all flex items-center justify-center gap-3"
-                 >
-                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
-                   GENERATE PORTRAIT
-                 </button>
-               )}
-            </div>
-          </div>
-        )}
+                      ) : (
+                        <button 
+                          onClick={handleGeneratePreview} disabled={!name}
+                          className="flex-1 bg-indigo-600 text-white font-black py-6 rounded-3xl text-sm uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-[0_20px_40px_rgba(79,70,229,0.2)] disabled:opacity-30"
+                        >
+                          Initialize AI Render
+                        </button>
+                      )}
+                      {isGenerated && (
+                        <button onClick={handleGeneratePreview} className="px-8 bg-slate-800 text-white font-black rounded-3xl border border-white/5 hover:bg-slate-700 transition-all">
+                           <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                        </button>
+                      )}
+                   </footer>
+                </div>
+             </div>
+           )}
+        </div>
       </div>
     </div>
   );
