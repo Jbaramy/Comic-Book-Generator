@@ -8,6 +8,7 @@ interface AddCharacterWizardProps {
   onAdd: (char: Character) => void;
   projectArtStyle: string;
   existingCharacters: Character[];
+  isPro?: boolean;
 }
 
 const SIZE_OPTIONS = [
@@ -21,7 +22,7 @@ const SIZE_OPTIONS = [
   "Colossal"
 ];
 
-const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd, projectArtStyle, existingCharacters }) => {
+const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd, projectArtStyle, existingCharacters, isPro = false }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [size, setSize] = useState(SIZE_OPTIONS[0]);
@@ -50,7 +51,7 @@ const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd,
         setIsLoading(true);
         setLoadingMessage("Decoding visual features...");
         try {
-           const desc = await describeCharacterFromImage(result);
+           const desc = await describeCharacterFromImage(result, isPro);
            setDescription(desc);
         } catch(e) { console.error(e); } finally { setIsLoading(false); }
       };
@@ -66,7 +67,7 @@ const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd,
       let finalDesc = description;
       if (!finalDesc) {
         setLoadingMessage("Drafting physical profile...");
-        finalDesc = await generateCharacterDescription(name, size);
+        finalDesc = await generateCharacterDescription(name, size, isPro);
         setDescription(finalDesc);
       }
       setLoadingMessage("Rendering portrait...");
@@ -79,7 +80,8 @@ const AddCharacterWizard: React.FC<AddCharacterWizardProps> = ({ onClose, onAdd,
         projectArtStyle, 
         size, 
         personRef, 
-        selectedStyleRefs
+        selectedStyleRefs,
+        isPro
       );
       setPreviewImage(img);
       setIsGenerated(true);

@@ -3,11 +3,13 @@ import React from 'react';
 
 interface UserSettingsModalProps {
   user: { email: string; id: string };
+  isPro: boolean;
+  onTogglePro: () => void;
   onLogout: () => void;
   onClose: () => void;
 }
 
-const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ user, onLogout, onClose }) => {
+const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ user, isPro, onTogglePro, onLogout, onClose }) => {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -35,6 +37,33 @@ const UserSettingsModal: React.FC<UserSettingsModalProps> = ({ user, onLogout, o
                   </div>
                   <span className="text-sm font-bold text-white truncate">{user.email}</span>
                </div>
+            </div>
+
+            <div className="space-y-4">
+               <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Studio Tier</label>
+               <button 
+                onClick={onTogglePro}
+                className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between group ${isPro ? 'bg-indigo-600/10 border-indigo-500/50' : 'bg-slate-950 border-white/5 hover:border-white/10'}`}
+               >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors ${isPro ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-500'}`}>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" /></svg>
+                    </div>
+                    <div className="text-left">
+                      <p className={`text-xs font-black uppercase tracking-widest ${isPro ? 'text-indigo-400' : 'text-slate-400'}`}>{isPro ? 'Pro Mode Active' : 'Standard Tier'}</p>
+                      <p className="text-[10px] text-slate-500 font-bold">{isPro ? 'Using Gemini 3.1 Pro' : 'Upgrade for 4K Renders'}</p>
+                    </div>
+                  </div>
+                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${isPro ? 'border-indigo-500 bg-indigo-500' : 'border-slate-800'}`}>
+                    {isPro && <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-white" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>}
+                  </div>
+               </button>
+               {isPro && (
+                 <p className="text-[9px] text-slate-500 text-center px-4 italic">
+                   Note: Pro mode uses your own API key from Google AI Studio. 
+                   <a href="https://ai.google.dev/gemini-api/docs/billing" target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline ml-1">Learn more about billing.</a>
+                 </p>
+               )}
             </div>
 
             <div className="space-y-2">

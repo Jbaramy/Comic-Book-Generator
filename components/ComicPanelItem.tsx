@@ -10,13 +10,16 @@ interface ComicPanelItemProps {
   projectTitle: string;
   artStyle: string;
   isSidebarOpen: boolean;
+  isPro?: boolean;
+  previousNarrations?: string[];
+  actPremise?: string;
   onUpdate: (panelId: string, updates: Partial<Panel>) => void;
   onDelete: (panelId: string) => void;
 }
 
 const ASPECT_RATIOS: AspectRatio[] = ["1:1", "4:3", "16:9", "9:16", "3:4"];
 
-const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspectRatio, projectTitle, artStyle, isSidebarOpen, onUpdate, onDelete }) => {
+const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspectRatio, projectTitle, artStyle, isSidebarOpen, isPro = false, previousNarrations = [], actPremise = "", onUpdate, onDelete }) => {
   const [isEditingMode, setIsEditingMode] = useState(false);
   const [editInstruction, setEditInstruction] = useState('');
 
@@ -32,7 +35,7 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
       const charDetails = activePanelChars.map(c => `${c.name} (${c.size || 'Average build'}): ${c.description}`).join('; ');
       const localPrompt = `Comic panel art style: ${artStyle}. \nScene Action: ${panel.narration}. \nCharacters present: ${charDetails}. \nEnsure character visual consistency.`;
 
-      const imageUrl = await generatePanelImage(localPrompt, activePanelChars, aspectRatio);
+      const imageUrl = await generatePanelImage(localPrompt, activePanelChars, aspectRatio, isPro);
       
       onUpdate(panel.id, { 
         imageUrl, 
@@ -56,10 +59,10 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
       const activePanelChars = characters.filter(c => panel.characterIds?.includes(c.id));
       
       // This adds latency but improves quality for complex scenes
-      const optimizedPrompt = await refinePrompt(panel.narration, activePanelChars, [], artStyle);
+      const optimizedPrompt = await refinePrompt(panel.narration, activePanelChars, [], artStyle, isPro);
       
       onUpdate(panel.id, { status: 'generating' });
-      const imageUrl = await generatePanelImage(optimizedPrompt, activePanelChars, aspectRatio);
+      const imageUrl = await generatePanelImage(optimizedPrompt, activePanelChars, aspectRatio, isPro);
       
       onUpdate(panel.id, { imageUrl, prompt: optimizedPrompt, status: 'completed' });
     } catch (error) {
@@ -72,7 +75,7 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
     try {
       onUpdate(panel.id, { status: 'analyzing' });
       const activePanelChars = characters.filter(c => panel.characterIds?.includes(c.id));
-      const suggested = await suggestNarration(projectTitle, panel.narration || "A dramatic scene", activePanelChars);
+      const suggested = await suggestNarration(projectTitle, panel.narration || "A dramatic scene", activePanelChars, previousNarrations, actPremise, isPro);
       onUpdate(panel.id, { narration: suggested, status: 'idle' });
     } catch (error) {
        onUpdate(panel.id, { status: 'error' });
@@ -83,7 +86,7 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
     if (!panel.imageUrl || !editInstruction) return;
     try {
       onUpdate(panel.id, { status: 'generating' });
-      const editedUrl = await editPanelImage(panel.imageUrl, editInstruction, aspectRatio);
+      const editedUrl = await editPanelImage(panel.imageUrl, editInstruction, aspectRatio, isPro);
       onUpdate(panel.id, { imageUrl: editedUrl, status: 'completed' });
       setIsEditingMode(false);
       setEditInstruction('');
@@ -186,18 +189,8 @@ const ComicPanelItem: React.FC<ComicPanelItemProps> = ({ panel, characters, aspe
                   disabled={!panel.narration || panel.status === 'analyzing' || panel.status === 'generating'}
                 >
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clipRule="evenodd" /></svg>
-                  {panel.status === 'generating' ? 'Rendering...' : 'Turbo Render'}
+                  {panel.status === 'generating' ? 'Rendering...' : 'Render Studio Scene'}
                 </button>
-                
-                {panel.narration && panel.status === 'idle' && (
-                  <button 
-                    onClick={handleEnhancedGenerate}
-                    className="w-full py-3 rounded-xl border border-white/5 bg-slate-900/50 hover:bg-white/5 text-[10px] font-bold text-slate-400 uppercase tracking-widest transition-all flex items-center justify-center gap-2"
-                  >
-                     <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.384-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
-                     Enhance Prompt First (Slower)
-                  </button>
-                )}
               </div>
               
               <div className="space-y-4 text-center">

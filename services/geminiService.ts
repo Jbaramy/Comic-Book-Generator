@@ -61,7 +61,7 @@ async function generateWithRetry(
   throw lastError;
 }
 
-export async function suggestComicStyles(imageBase64: string, existingCharacters: Character[] = []): Promise<string[]> {
+export async function suggestComicStyles(imageBase64: string, existingCharacters: Character[] = [], isPro: boolean = false): Promise<string[]> {
   const parts: any[] = [];
   const match = imageBase64.match(/^data:(.+);base64,(.+)$/);
   const mimeType = match ? match[1] : "image/png";
@@ -77,7 +77,8 @@ export async function suggestComicStyles(imageBase64: string, existingCharacters
   const prompt = `Suggest 4 creative comic book character archetypes for this person. Return a JSON array of strings.`;
 
   try {
-    const response = await generateWithRetry('gemini-3-flash-preview', {
+    const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+    const response = await generateWithRetry(model, {
       contents: { parts: [...parts, { text: prompt }] },
       config: {
         responseMimeType: "application/json",
@@ -91,19 +92,25 @@ export async function suggestComicStyles(imageBase64: string, existingCharacters
   }
 }
 
-export async function generateCharacterVariant(imageBase64: string, styleDescription: string, projectArtStyle: string): Promise<string> {
+export async function generateCharacterVariant(imageBase64: string, styleDescription: string, projectArtStyle: string, isPro: boolean = false): Promise<string> {
   const match = imageBase64.match(/^data:(.+);base64,(.+)$/);
   const mimeType = match ? match[1] : "image/png";
   const data = match ? match[2] : imageBase64;
 
-  const response = await generateWithRetry('gemini-2.5-flash-image', {
+  const model = isPro ? 'gemini-3.1-flash-image-preview' : 'gemini-2.5-flash-image';
+  const response = await generateWithRetry(model, {
     contents: {
       parts: [
         { inlineData: { mimeType, data } },
         { text: `Transform into a comic character portrait. Style: ${projectArtStyle}. Archetype: ${styleDescription}. Close-up face only.` }
       ]
     },
-    config: { imageConfig: { aspectRatio: "1:1" } }
+    config: { 
+      imageConfig: { 
+        aspectRatio: "1:1",
+        ...(isPro ? { imageSize: "1K" } : {})
+      } 
+    }
   });
 
   trackImageGeneration();
@@ -112,46 +119,75 @@ export async function generateCharacterVariant(imageBase64: string, styleDescrip
   throw new Error("Failed variant gen");
 }
 
-export async function detectArtStyle(characters: Character[]): Promise<string> {
+export async function detectArtStyle(characters: Character[], isPro: boolean = false): Promise<string> {
   if (characters.length === 0) return "Modern comic book art style";
   const parts = characters.slice(0, 3).map(c => ({ inlineData: { mimeType: "image/png", data: c.imageUrl.split(',')[1] } }));
   parts.push({ text: "Describe this art style's specific visual characteristics (line weight, coloring style, level of detail) in one short sentence for an AI image generation prompt." } as any);
-  const response = await generateWithRetry('gemini-3-flash-preview', { contents: { parts } });
+  const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+  const response = await generateWithRetry(model, { contents: { parts } });
   return response.text?.trim() || "Modern comic book art style";
 }
 
-export async function suggestNarration(projectTitle: string, currentNarration: string, characters: Character[]): Promise<string> {
-  const response = await generateWithRetry('gemini-3-flash-preview', {
-    contents: `Write a punchy, atmospheric comic panel narration for: "${currentNarration}". Characters: ${characters.map(c => c.name).join(', ')}. Project: ${projectTitle}.`
+export async function suggestNarration(
+  projectTitle: string, 
+  currentNarration: string, 
+  characters: Character[], 
+  previousNarrations: string[] = [], 
+  actPremise: string = "",
+  isPro: boolean = false
+): Promise<string> {
+  const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+  
+  let context = "";
+  if (previousNarrations.length > 0) {
+    context = `\nPrevious story context:\n${previousNarrations.map((n, i) => `Panel ${i+1}: ${n}`).join('\n')}`;
+  } else {
+    context = "\nThis is the FIRST panel of the act. Establish the scene and atmosphere.";
+  }
+
+  const premiseContext = actPremise ? `\nOverall Act Premise: ${actPremise}` : "";
+
+  const response = await generateWithRetry(model, {
+    contents: `Write a punchy, atmospheric comic panel narration for: "${currentNarration}". 
+    Characters: ${characters.map(c => c.name).join(', ')}. 
+    Project: ${projectTitle}.
+    ${premiseContext}
+    ${context}
+    
+    Ensure this new panel flows logically from the previous ones (if any) and maintains narrative continuity.`
   });
   return response.text?.trim() || currentNarration;
 }
 
-export async function getClarifyingQuestions(narration: string, characters: Character[]): Promise<string[]> {
-  const response = await generateWithRetry('gemini-3-flash-preview', {
+export async function getClarifyingQuestions(narration: string, characters: Character[], isPro: boolean = false): Promise<string[]> {
+  const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+  const response = await generateWithRetry(model, {
     contents: `Analyze this panel narration: "${narration}". Return 1-2 short clarifying questions about the visual scene or "NONE".`
   });
   const text = response.text?.trim() || "NONE";
   return text === "NONE" ? [] : text.split('\n').filter(Boolean).slice(0, 2);
 }
 
-export async function refinePrompt(narration: string, charactersInScene: Character[], answers: string[] = [], overallStyle: string = "Comic art"): Promise<string> {
-  const response = await generateWithRetry('gemini-3-flash-preview', {
+export async function refinePrompt(narration: string, charactersInScene: Character[], answers: string[] = [], overallStyle: string = "Comic art", isPro: boolean = false): Promise<string> {
+  const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+  const response = await generateWithRetry(model, {
     contents: `Create a detailed visual prompt for: "${narration}". Styles: ${overallStyle}. Characters: ${charactersInScene.map(c => `${c.name} (${c.size || 'Average build'}): ${c.description}`).join('; ')}. Any specific answers: ${answers.join(', ')}.`
   });
   return response.text || narration;
 }
 
-export async function generateCharacterDescription(name: string, size?: string): Promise<string> {
-  const response = await generateWithRetry('gemini-3-flash-preview', { 
+export async function generateCharacterDescription(name: string, size?: string, isPro: boolean = false): Promise<string> {
+  const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+  const response = await generateWithRetry(model, { 
     contents: `Visual description for a comic character named "${name}" with a ${size || 'average'} build. Max 20 words.` 
   });
   return response.text?.trim() || "A character.";
 }
 
-export async function describeCharacterFromImage(imageBase64: string): Promise<string> {
+export async function describeCharacterFromImage(imageBase64: string, isPro: boolean = false): Promise<string> {
   const match = imageBase64.match(/^data:(.+);base64,(.+)$/);
-  const response = await generateWithRetry('gemini-3-flash-preview', {
+  const model = isPro ? 'gemini-3.1-pro-preview' : 'gemini-3-flash-preview';
+  const response = await generateWithRetry(model, {
     contents: {
       parts: [
         { inlineData: { mimeType: match ? match[1] : "image/png", data: match ? match[2] : imageBase64 } },
@@ -167,7 +203,8 @@ export async function generateCharacterPortrait(
   artStyle: string, 
   size?: string, 
   referenceImageBase64?: string,
-  styleReferences: string[] = []
+  styleReferences: string[] = [],
+  isPro: boolean = false
 ): Promise<string> {
   const parts: any[] = [];
   
@@ -218,9 +255,15 @@ export async function generateCharacterPortrait(
     The final image MUST BE an artistic comic book character illustration. No photographic elements. Close-up face and upper torso.` 
   });
 
-  const response = await generateWithRetry('gemini-2.5-flash-image', { 
+  const model = isPro ? 'gemini-3.1-flash-image-preview' : 'gemini-2.5-flash-image';
+  const response = await generateWithRetry(model, { 
     contents: { parts }, 
-    config: { imageConfig: { aspectRatio: "1:1" } } 
+    config: { 
+      imageConfig: { 
+        aspectRatio: "1:1",
+        ...(isPro ? { imageSize: "1K" } : {})
+      } 
+    } 
   });
 
   trackImageGeneration();
@@ -229,7 +272,7 @@ export async function generateCharacterPortrait(
   throw new Error("Portrait gen failed");
 }
 
-export async function generatePanelImage(promptText: string, characters: Character[], aspectRatio: AspectRatio = "16:9"): Promise<string> {
+export async function generatePanelImage(promptText: string, characters: Character[], aspectRatio: AspectRatio = "16:9", isPro: boolean = false): Promise<string> {
   const parts: any[] = [];
   
   characters.forEach((c, i) => {
@@ -247,9 +290,15 @@ export async function generatePanelImage(promptText: string, characters: Charact
     The art style must strictly follow the character references provided. High quality comic book composition.` 
   } as any);
 
-  const response = await generateWithRetry('gemini-2.5-flash-image', { 
+  const model = isPro ? 'gemini-3.1-flash-image-preview' : 'gemini-2.5-flash-image';
+  const response = await generateWithRetry(model, { 
     contents: { parts }, 
-    config: { imageConfig: { aspectRatio } } 
+    config: { 
+      imageConfig: { 
+        aspectRatio,
+        ...(isPro ? { imageSize: "1K" } : {})
+      } 
+    } 
   });
   
   trackImageGeneration();
@@ -258,11 +307,17 @@ export async function generatePanelImage(promptText: string, characters: Charact
   throw new Error("Panel gen failed");
 }
 
-export async function editPanelImage(currentImageBase64: string, instruction: string, aspectRatio: AspectRatio = "16:9"): Promise<string> {
+export async function editPanelImage(currentImageBase64: string, instruction: string, aspectRatio: AspectRatio = "16:9", isPro: boolean = false): Promise<string> {
   const match = currentImageBase64.match(/^data:(.+);base64,(.+)$/);
-  const response = await generateWithRetry('gemini-2.5-flash-image', {
+  const model = isPro ? 'gemini-3.1-flash-image-preview' : 'gemini-2.5-flash-image';
+  const response = await generateWithRetry(model, {
     contents: { parts: [{ inlineData: { mimeType: match ? match[1] : "image/png", data: match ? match[2] : currentImageBase64 } }, { text: instruction }] },
-    config: { imageConfig: { aspectRatio } }
+    config: { 
+      imageConfig: { 
+        aspectRatio,
+        ...(isPro ? { imageSize: "1K" } : {})
+      } 
+    }
   });
   trackImageGeneration();
   const part = response.candidates?.[0]?.content?.parts.find((p: any) => p.inlineData);

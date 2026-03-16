@@ -29,6 +29,7 @@ export interface Panel {
 export interface Story {
   id: string;
   title: string;
+  actPremise?: string; // Overall goal/setting for this act
   panels: Panel[];
   activeCharacterIds: string[]; // IDs of characters selected for this specific issue/story
 }
@@ -42,4 +43,5 @@ export interface ComicProject {
   aspectRatio: AspectRatio;
   referenceType: ReferenceType;
   artStyle: string;
+  isProMode?: boolean;
 }

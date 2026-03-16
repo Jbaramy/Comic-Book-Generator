@@ -11,6 +11,7 @@ interface CastManagerModalProps {
   onToggleCharacter: (id: string) => void;
   onRemoveCharacter: (id: string) => void;
   onUpdateCharacter: (id: string, updates: Partial<Character>) => void;
+  isPro?: boolean;
 }
 
 const CastManagerModal: React.FC<CastManagerModalProps> = ({ 
@@ -20,7 +21,8 @@ const CastManagerModal: React.FC<CastManagerModalProps> = ({
   activeCharacterIds, 
   onToggleCharacter,
   onRemoveCharacter,
-  onUpdateCharacter
+  onUpdateCharacter,
+  isPro = false
 }) => {
   return (
     <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in">

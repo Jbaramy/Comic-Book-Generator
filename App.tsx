@@ -6,6 +6,7 @@ import ComicPanelItem from './components/ComicPanelItem.tsx';
 import AddCharacterWizard from './components/AddCharacterWizard.tsx';
 import CastManagerModal from './components/CastManagerModal.tsx';
 import SaveProjectModal from './components/SaveProjectModal.tsx';
+import UserSettingsModal from './components/UserSettingsModal.tsx';
 import { getUsageStats } from './services/geminiService.ts';
 
 const ART_STYLE_PRESETS = [
@@ -23,6 +24,7 @@ const INITIAL_STORY_ID = 'story-1';
 const createNewStory = (id: string, number: number): Story => ({
   id,
   title: `ACT ${number}`,
+  actPremise: '',
   activeCharacterIds: [],
   panels: Array.from({ length: 3 }, (_, i) => ({
     id: `panel-${Math.random().toString(36).substring(2, 9)}`,
@@ -55,13 +57,15 @@ const App: React.FC = () => {
     activeStoryId: INITIAL_STORY_ID,
     aspectRatio: '16:9',
     referenceType: 'realistic',
-    artStyle: 'Modern Cinematic Comic'
+    artStyle: 'Modern Cinematic Comic',
+    isProMode: false
   });
 
   const [isAddingChar, setIsAddingChar] = useState(false);
   const [isCastManagerOpen, setIsCastManagerOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [dailyUsage, setDailyUsage] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -120,7 +124,8 @@ const App: React.FC = () => {
         activeStoryId: newStoryId,
         aspectRatio: '16:9',
         referenceType: 'realistic',
-        artStyle: 'Modern Cinematic Comic'
+        artStyle: 'Modern Cinematic Comic',
+        isProMode: false
       });
       closeSidebar();
     }
@@ -130,6 +135,10 @@ const App: React.FC = () => {
 
   const updateActiveStoryTitle = (t: string) => setProject(prev => ({
     ...prev, stories: prev.stories.map(s => s.id === prev.activeStoryId ? { ...s, title: t } : s)
+  }));
+
+  const updateActiveStoryPremise = (p: string) => setProject(prev => ({
+    ...prev, stories: prev.stories.map(s => s.id === prev.activeStoryId ? { ...s, actPremise: p } : s)
   }));
 
   const handleAddStory = () => {
@@ -216,14 +225,38 @@ const App: React.FC = () => {
     }));
   };
 
+  const toggleProMode = async () => {
+    const newMode = !project.isProMode;
+    if (newMode) {
+      // @ts-ignore
+      const hasKey = await window.aistudio.hasSelectedApiKey();
+      if (!hasKey) {
+        // @ts-ignore
+        await window.aistudio.openSelectKey();
+      }
+    }
+    setProject(prev => ({ ...prev, isProMode: newMode }));
+  };
+
   const activeIssueCharacters = project.characters.filter(c => activeStory.activeCharacterIds.includes(c.id));
 
   return (
     <div className="flex h-screen w-full bg-slate-950 text-slate-100 overflow-hidden font-sans">
       {/* Modals */}
-      {isAddingChar && <AddCharacterWizard onClose={() => setIsAddingChar(false)} onAdd={handleAddCharacter} projectArtStyle={project.artStyle} existingCharacters={project.characters} />}
-      {isCastManagerOpen && <CastManagerModal onClose={() => setIsCastManagerOpen(false)} onAddNew={() => { setIsCastManagerOpen(false); setIsAddingChar(true); }} characters={project.characters} activeCharacterIds={activeStory.activeCharacterIds} onToggleCharacter={toggleCharacterInIssue} onRemoveCharacter={removeCharacter} onUpdateCharacter={updateCharacter} />}
+      {isAddingChar && <AddCharacterWizard onClose={() => setIsAddingChar(false)} onAdd={handleAddCharacter} projectArtStyle={project.artStyle} existingCharacters={project.characters} isPro={project.isProMode} />}
+      {isCastManagerOpen && <CastManagerModal onClose={() => setIsCastManagerOpen(false)} onAddNew={() => { setIsCastManagerOpen(false); setIsAddingChar(true); }} characters={project.characters} activeCharacterIds={activeStory.activeCharacterIds} onToggleCharacter={toggleCharacterInIssue} onRemoveCharacter={removeCharacter} onUpdateCharacter={updateCharacter} isPro={project.isProMode} />}
       {isSaveModalOpen && <SaveProjectModal initialFilename={project.title.replace(/\s+/g, '_')} onConfirm={handleConfirmSave} onCancel={() => setIsSaveModalOpen(false)} />}
+      
+      {/* Settings Modal */}
+      {isSettingsOpen && (
+        <UserSettingsModal 
+          user={{ email: "jibel.b@gmail.com", id: project.id }} 
+          isPro={project.isProMode || false}
+          onTogglePro={toggleProMode}
+          onLogout={() => {}} 
+          onClose={() => setIsSettingsOpen(false)} 
+        />
+      )}
       
       {/* File Input Hidden */}
       <input type="file" ref={fileInputRef} onChange={handleLoadProjectFile} style={{display: 'none'}} accept=".json" />
@@ -270,17 +303,26 @@ const App: React.FC = () => {
 
         <div className="flex-1 relative">
           <div className="max-w-5xl mx-auto p-4 md:p-12 space-y-12 pb-32">
-            <div className="space-y-2 mb-16">
-              <input 
-                className="bg-transparent border-none text-2xl md:text-3xl font-bold text-indigo-400 uppercase tracking-[0.2em] focus:outline-none w-full display-font"
-                value={activeStory.title}
-                onChange={(e) => updateActiveStoryTitle(e.target.value)}
+            <div className="space-y-4 mb-16">
+              <div className="space-y-2">
+                <input 
+                  className="bg-transparent border-none text-2xl md:text-3xl font-bold text-indigo-400 uppercase tracking-[0.2em] focus:outline-none w-full display-font"
+                  value={activeStory.title}
+                  onChange={(e) => updateActiveStoryTitle(e.target.value)}
+                  placeholder="Act Title"
+                />
+                <div className="h-0.5 w-12 bg-indigo-600"></div>
+              </div>
+              <textarea 
+                className="w-full bg-slate-900/30 border border-white/5 rounded-2xl p-4 text-slate-400 text-sm focus:border-indigo-500/30 outline-none resize-none h-20 transition-all"
+                value={activeStory.actPremise || ''}
+                onChange={(e) => updateActiveStoryPremise(e.target.value)}
+                placeholder="Describe the overall goal or setting for this act (e.g. 'A high-stakes heist in a rainy cyberpunk city'). This helps the AI maintain continuity from the first panel."
               />
-              <div className="h-0.5 w-12 bg-indigo-600"></div>
             </div>
 
             <div className="grid grid-cols-1 gap-12">
-              {activeStory.panels.map(panel => (
+              {activeStory.panels.map((panel, idx) => (
                 <ComicPanelItem 
                   key={panel.id} 
                   panel={panel} 
@@ -289,6 +331,9 @@ const App: React.FC = () => {
                   projectTitle={project.title}
                   artStyle={project.artStyle}
                   isSidebarOpen={isSidebarOpen}
+                  isPro={project.isProMode || false}
+                  previousNarrations={activeStory.panels.slice(0, idx).map(p => p.narration).filter(Boolean)}
+                  actPremise={activeStory.actPremise}
                   onUpdate={updatePanel}
                   onDelete={removePanel}
                 />
